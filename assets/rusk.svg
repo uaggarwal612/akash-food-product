@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1188" height="434" viewBox="372 1624 1188 434" role="img" aria-labelledby="rusk-title">
+  <title id="rusk-title">Rusk</title>
+  <defs>
+    <path id="rusk-script" fill-rule="evenodd" clip-rule="evenodd" d="
+      M502 1747 C486 1702 557 1675 677 1675
+      C785 1675 837 1698 837 1745
+      C837 1798 763 1832 647 1847
+      C665 1909 691 1957 731 1985
+      C719 1995 698 2003 674 2003
+      C619 2003 578 1957 555 1873
+      C530 1915 510 1957 494 2007
+      C444 2004 417 1989 417 1960
+      C417 1910 511 1811 555 1726 Z
+      M660 1708 C636 1755 607 1792 579 1837
+      C677 1822 743 1782 743 1727
+      C742 1701 716 1696 660 1708 Z
+
+      M837 1784 C880 1787 905 1803 905 1829
+      C905 1867 844 1914 844 1938
+      Q844 1945 852 1945
+      C885 1945 960 1864 990 1800
+      C1028 1801 1047 1816 1047 1837
+      C1047 1874 979 1937 975 2005
+      C928 2005 903 1981 906 1940
+      C857 1980 818 1991 792 1991
+      C763 1991 747 1981 747 1960
+      C747 1916 825 1849 837 1784 Z
+
+      M1223 1842 C1216 1826 1204 1818 1190 1818
+      C1169 1818 1156 1837 1156 1861
+      C1157 1887 1176 1908 1176 1932
+      C1176 1968 1119 1997 1050 1997
+      C1017 1997 1000 1988 1000 1975
+      Q1000 1958 1027 1951
+      Q1036 1975 1059 1975
+      C1080 1975 1091 1961 1091 1943
+      C1090 1921 1067 1896 1067 1873
+      C1067 1830 1134 1797 1197 1797
+      C1232 1797 1250 1806 1250 1820
+      Q1250 1837 1223 1842 Z
+
+      M1482 1696 C1428 1740 1365 1810 1321 1874
+      C1392 1861 1438 1825 1434 1800
+      Q1444 1792 1465 1792
+      C1489 1792 1502 1800 1502 1813
+      C1502 1841 1446 1869 1372 1881
+      C1388 1928 1411 1965 1445 1986
+      Q1431 2004 1395 2004
+      C1353 2004 1318 1969 1298 1916
+      Q1278 1955 1260 1997
+      C1222 1994 1200 1982 1200 1960
+      C1200 1918 1320 1755 1388 1700
+      C1414 1680 1459 1682 1482 1696 Z"/>
+    <clipPath id="rusk-clip">
+      <use xlink:href="#rusk-script"/>
+    </clipPath>
+    <linearGradient id="rusk-ink" x2="0" y2="1">
+      <stop stop-color="#59342c"/>
+      <stop offset=".4" stop-color="#492d28"/>
+      <stop offset=".83" stop-color="#573531"/>
+      <stop offset="1" stop-color="#4b2b26"/>
+    </linearGradient>
+    <radialGradient id="rusk-red">
+      <stop stop-color="#bc2532"/>
+      <stop offset=".45" stop-color="#ad2430" stop-opacity=".67"/>
+      <stop offset="1" stop-color="#921a23" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="rusk-soft" x="-15%" y="-20%" width="130%" height="140%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <g transform="matrix(1 0 .049 1 -90 0)">
+    <g fill="#fffad5" stroke-linejoin="round">
+      <use xlink:href="#rusk-script" stroke="#fff" stroke-width="58" opacity=".72" filter="url(#rusk-soft)"/>
+      <use xlink:href="#rusk-script" stroke="#fff399" stroke-width="44"/>
+    </g>
+    <use xlink:href="#rusk-script" fill="url(#rusk-ink)"/>
+    <g clip-path="url(#rusk-clip)" fill="url(#rusk-red)">
+      <ellipse cx="449" cy="1946" rx="43" ry="98" opacity=".78"/>
+      <ellipse cx="808" cy="1743" rx="43" ry="76" transform="rotate(8 808 1743)" opacity=".76"/>
+      <ellipse cx="620" cy="1950" rx="18" ry="75" transform="rotate(-43 620 1950)" opacity=".8"/>
+      <ellipse cx="789" cy="1922" rx="28" ry="115" transform="rotate(26 789 1922)" opacity=".73"/>
+      <ellipse cx="1015" cy="1853" rx="35" ry="85" transform="rotate(12 1015 1853)"/>
+      <ellipse cx="1113" cy="1836" rx="66" ry="24" transform="rotate(-34 1113 1836)" opacity=".8"/>
+      <ellipse cx="1132" cy="1970" rx="63" ry="17" transform="rotate(-31 1132 1970)" opacity=".74"/>
+      <path d="M1210 1971 C1229 1905 1337 1753 1419 1696"
+            fill="none" stroke="#b72430" stroke-width="22" opacity=".8" filter="url(#rusk-soft)"/>
+      <ellipse cx="1405" cy="1984" rx="65" ry="21" transform="rotate(-7 1405 1984)" opacity=".88"/>
+    </g>
+    <use xlink:href="#rusk-script" fill="none" stroke="#3f1c13" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>

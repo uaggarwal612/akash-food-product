@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1188" height="720" viewBox="298 747 1188 720" role="img" aria-labelledby="real-title">
+  <title id="real-title">Real</title>
+  <defs>
+    <linearGradient id="real-tabs" x2="0" y2="1">
+      <stop stop-color="#eda621"/>
+      <stop offset=".5" stop-color="#ffbf36"/>
+      <stop offset="1" stop-color="#e79a1b"/>
+    </linearGradient>
+    <linearGradient id="real-trim" x2="1" y2="0">
+      <stop stop-color="#f0cd10"/>
+      <stop offset=".54" stop-color="#ffed21"/>
+      <stop offset="1" stop-color="#ffe61c"/>
+    </linearGradient>
+    <radialGradient id="real-burgundy" cx="51%" cy="51%" r="54%" gradientTransform="translate(0 .09) scale(1 .83)">
+      <stop stop-color="#ed1838"/>
+      <stop offset=".55" stop-color="#d11c35"/>
+      <stop offset=".8" stop-color="#94232c"/>
+      <stop offset="1" stop-color="#542323"/>
+    </radialGradient>
+  </defs>
+  <g id="real-banner">
+    <path fill="url(#real-tabs)" d="M305 755Q446 789 588 807L583 1417Q445 1429 308 1460Z
+      M1308 847Q1394 831 1478 810L1479 1351L1310 1328Z"/>
+    <path fill="url(#real-trim)" d="M362 799Q897 889 1436 803L1436 1406Q891 1314 364 1412Z"/>
+    <path fill="url(#real-burgundy)" d="M362 820Q898 911 1436 823L1436 1386Q891 1297 364 1389Z"/>
+  </g>
+  <defs>
+    <linearGradient id="real-ivory" x2=".15" y2="1">
+      <stop stop-color="#ebefff"/>
+      <stop offset=".55" stop-color="#e4ebff"/>
+      <stop offset="1" stop-color="#d2d9f5"/>
+    </linearGradient>
+    <path id="real-type" fill-rule="evenodd" clip-rule="evenodd" d="
+      M482 933 C521 920 581 912 625 911 C697 909 731 937 733 982
+      C737 1052 686 1107 600 1133 C622 1176 651 1216 683 1237
+      C674 1259 656 1276 633 1276 C585 1277 555 1213 526 1146
+      L489 1149 C472 1191 468 1240 474 1277 C456 1285 440 1289 423 1290
+      C402 1290 390 1278 390 1257 C385 1160 507 1010 482 933 Z
+      M515 1089 C563 1086 662 1072 658 1000 C656 965 602 967 556 982
+      C547 1017 531 1052 515 1089 Z
+      M773 1160 C771 1195 778 1207 809 1207 C842 1206 875 1189 900 1169
+      Q906 1165 910 1173 C933 1223 855 1263 795 1264
+      C739 1265 706 1239 703 1188 C698 1085 789 999 887 997
+      C934 996 961 1012 962 1051 C965 1115 889 1157 773 1160 Z
+      M783 1119 C836 1114 896 1102 894 1062 C894 1051 887 1045 874 1045
+      C836 1046 801 1077 783 1119 Z
+      M1239 999 C1202 1093 1172 1148 1182 1224 C1171 1232 1156 1238 1141 1238
+      C1121 1238 1109 1224 1105 1194 C1080 1221 1048 1241 1016 1241
+      C975 1242 952 1220 950 1177 C944 1079 1050 984 1163 981
+      C1196 980 1227 988 1239 999 Z
+      M1157 1034 C1093 1025 1018 1093 1023 1159 C1023 1177 1032 1185 1048 1185
+      C1088 1184 1133 1117 1157 1034 Z
+      M1318 873 C1332 866 1350 862 1363 861 C1387 861 1398 873 1398 897
+      C1400 976 1282 1092 1303 1213 Q1282 1226 1256 1226
+      C1233 1227 1223 1216 1222 1194 C1218 1094 1336 964 1318 873 Z"/>
+    <clipPath id="real-face">
+      <use xlink:href="#real-type"/>
+    </clipPath>
+    <filter id="real-bevel" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10" result="soft"/>
+      <feOffset in="soft" dx="-10" dy="-15" result="light"/>
+      <feComposite in="SourceAlpha" in2="light" operator="out" result="shade"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="rim"/>
+      <feComposite in="shade" in2="rim" operator="in" result="edge"/>
+      <feFlood flood-color="#6975ac" flood-opacity=".43"/>
+      <feComposite in2="edge" operator="in"/>
+      <feComposite in2="SourceGraphic" operator="over"/>
+    </filter>
+    <linearGradient id="real-cocoa" x2=".2" y2="1">
+      <stop stop-color="#793923"/>
+      <stop offset="1" stop-color="#602811"/>
+    </linearGradient>
+  </defs>
+  <g id="real-wordmark">
+    <path fill="url(#real-cocoa)" stroke="url(#real-trim)" stroke-width="14" stroke-linejoin="round"
+      d="M432 914 Q525 875 624 873 C728 870 776 918 776 990
+      C837 955 919 943 975 985 L996 997
+      C1099 916 1205 908 1262 966
+      Q1279 927 1279 890 L1267 855
+      C1296 839 1334 825 1364 824 C1411 823 1438 849 1438 892
+      C1440 976 1330 1089 1342 1198 L1351 1229
+      C1301 1260 1248 1279 1209 1252 C1180 1278 1122 1290 1088 1258
+      C1037 1292 966 1287 932 1246 C880 1301 776 1324 706 1279
+      C657 1341 567 1327 515 1225 Q509 1259 525 1294
+      C444 1345 350 1348 347 1259 C343 1160 448 1026 444 952 Z"/>
+    <use xlink:href="#real-type" fill="#f8faff" stroke="#321a1d" stroke-width="10" stroke-linejoin="round"/>
+    <use xlink:href="#real-type" fill="url(#real-ivory)" filter="url(#real-bevel)"/>
+    <use xlink:href="#real-type" fill="none" stroke="#edf1ff" stroke-width="10"
+         stroke-linejoin="round" clip-path="url(#real-face)"/>
+  </g>
+  <defs>
+    <radialGradient id="real-leaf" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"
+       gradientTransform="matrix(144 -31 6 31 1171 925)">
+      <stop stop-color="#d8ed75"/>
+      <stop offset=".35" stop-color="#89c84a"/>
+      <stop offset=".8" stop-color="#168253"/>
+      <stop offset="1" stop-color="#006040"/>
+    </radialGradient>
+    <linearGradient id="real-sprout" x1=".75" y1=".14" x2=".51" y2=".7">
+      <stop stop-color="#106434"/>
+      <stop offset=".22" stop-color="#ace06a"/>
+      <stop offset=".55" stop-color="#00734b"/>
+      <stop offset="1" stop-color="#004832"/>
+    </linearGradient>
+    <linearGradient id="real-sun" x2=".7" y2="1">
+      <stop stop-color="#ed7116"/>
+      <stop offset="1" stop-color="#ffa72f"/>
+    </linearGradient>
+  </defs>
+  <g id="real-emblem">
+    <path fill="#f5f8ff" d="M922 945 Q968 912 1004 930
+      C1019 899 1071 888 1072 917 Q1072 927 1061 938
+      C1192 872 1278 874 1264 945 Q1262 962 1238 956
+      C1148 933 1084 960 1004 1018 Q984 1032 979 1018
+      Q964 964 923 951 Q918 949 922 945 Z"/>
+    <path fill="url(#real-leaf)" stroke="#a8cd44" stroke-width="4"
+      d="M937 946 C970 923 1006 925 1011 975
+      C1143 898 1268 862 1250 952 C1149 917 1081 954 993 1014
+      Q980 964 937 946 Z"/>
+    <path fill="url(#real-sprout)" d="M941 945 C970 927 1003 925 1008 976
+      Q1009 986 1020 991 L996 1009 Q979 964 941 945Z"/>
+    <path fill="url(#real-sun)" d="M1016 946 C1009 934 1032 909 1048 909
+      C1067 908 1049 947 1025 949 Q1019 950 1016 946Z"/>
+  </g>
+</svg>

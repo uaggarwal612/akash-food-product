@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280" width="360" height="280" role="img" aria-labelledby="bun-title">
+  <title id="bun-title">Bun Rusk (Gol Rusk) Placeholder</title>
+  <defs>
+    <linearGradient id="bunBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCFBF8"/>
+      <stop offset="100%" stop-color="#F6F2EB"/>
+    </linearGradient>
+    <linearGradient id="bunGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9A6B16"/>
+      <stop offset="45%" stop-color="#D4A138"/>
+      <stop offset="100%" stop-color="#8C5E12"/>
+    </linearGradient>
+    <linearGradient id="bunCrust" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#78350F"/>
+      <stop offset="50%" stop-color="#92400E"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <linearGradient id="bunCrumb" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="45%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="360" height="280" fill="url(#bunBg)"/>
+  <rect x="12" y="12" width="336" height="256" rx="6" fill="#FFFFFF" stroke="#E5DDD0" stroke-width="2"/>
+  <rect x="18" y="18" width="324" height="244" rx="4" fill="none" stroke="#C48E24" stroke-width="1"/>
+
+  <!-- Serving platter -->
+  <ellipse cx="180" cy="216" rx="116" ry="18" fill="#231416" opacity="0.1"/>
+  <ellipse cx="180" cy="210" rx="114" ry="16" fill="url(#bunGold)" stroke="#7F1D24" stroke-width="1.6"/>
+  <ellipse cx="180" cy="208" rx="98" ry="11" fill="#FCFBF8" stroke="#C48E24" stroke-width="1"/>
+
+  <!-- Back stacked rounded bun rusk -->
+  <g transform="translate(138, 154) rotate(-10)">
+    <path d="M-50,16 C-52,-32 -24,-48 0,-48 C24,-48 52,-32 50,16 Q50,24 38,24 L-38,24 Q-50,24 -50,16 Z" fill="url(#bunCrust)" stroke="#4A1D0D" stroke-width="2"/>
+    <path d="M-42,14 C-43,-20 -20,-34 0,-34 C20,-34 43,-20 42,14 Q42,19 33,19 L-33,19 Q-42,19 -42,14 Z" fill="url(#bunCrumb)" stroke="#92400E" stroke-width="1"/>
+    <ellipse cx="-14" cy="-10" rx="4" ry="2.8" fill="#D97706" opacity="0.35"/>
+    <ellipse cx="14" cy="-12" rx="4.5" ry="2.8" fill="#D97706" opacity="0.35"/>
+  </g>
+
+  <g transform="translate(224, 156) rotate(11)">
+    <path d="M-48,16 C-50,-30 -22,-46 0,-46 C22,-46 50,-30 48,16 Q48,24 36,24 L-36,24 Q-48,24 -48,16 Z" fill="url(#bunCrust)" stroke="#4A1D0D" stroke-width="2"/>
+    <path d="M-40,14 C-41,-19 -18,-32 0,-32 C18,-32 41,-19 40,14 Q40,19 31,19 L-31,19 Q-40,19 -40,14 Z" fill="url(#bunCrumb)" stroke="#92400E" stroke-width="1"/>
+    <ellipse cx="10" cy="-8" rx="4" ry="2.8" fill="#D97706" opacity="0.35"/>
+  </g>
+
+  <!-- Hero rounded Bun / Gol Rusk -->
+  <g transform="translate(180, 174)">
+    <path d="M-60,16 C-62,-36 -30,-54 0,-54 C30,-54 62,-36 60,16 Q60,25 48,25 L-48,25 Q-60,25 -60,16 Z" fill="url(#bunCrust)" stroke="#4A1D0D" stroke-width="2.1"/>
+    <path d="M-50,14 C-52,-24 -24,-38 0,-38 C24,-38 52,-24 50,14 Q50,19 40,19 L-40,19 Q-50,19 -50,14 Z" fill="url(#bunCrumb)" stroke="#92400E" stroke-width="1.1"/>
+    <ellipse cx="-22" cy="-10" rx="5" ry="3.2" fill="#D97706" opacity="0.36"/>
+    <ellipse cx="2" cy="-20" rx="4.2" ry="2.8" fill="#D97706" opacity="0.34"/>
+    <ellipse cx="22" cy="-10" rx="5" ry="3.2" fill="#D97706" opacity="0.36"/>
+    <ellipse cx="-10" cy="6" rx="5.2" ry="3.2" fill="#D97706" opacity="0.34"/>
+    <ellipse cx="14" cy="5" rx="4.6" ry="3" fill="#D97706" opacity="0.36"/>
+  </g>
+</svg>
