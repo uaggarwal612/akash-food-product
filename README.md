@@ -4,7 +4,7 @@ B2B wholesale showcase and WhatsApp OTP-verified enquiry system for **Real Rusk*
 
 ## Architecture
 
-- **Frontend (`index.html`, `styles.css`, `script.js`)**: Static wholesale product showcase with SKU/box selection, WhatsApp OTP verification flow (`Send OTP -> Verify OTP -> Send Verified Enquiry`), and a manual click-to-chat WhatsApp fallback.
+- **Frontend (`index.html`, `styles.css`, `script.js`)**: Static wholesale product showcase with product quick-pick selection (plus an in-form selected-SKU review/remove summary), WhatsApp OTP verification flow (`Send OTP -> Verify OTP -> Send Verified Enquiry`), and a manual click-to-chat WhatsApp fallback.
 - **Serverless API (`api/`)**: Zero-dependency Node.js (`>=20`) CommonJS functions for Vercel:
   - `POST /api/otp/request` (`api/otp/request.js`) — validates consent, buyer WhatsApp number (country code + 10–15 digits), and canonicalized draft; enforces rate limits & cooldown; sends 6-digit OTP via Meta WhatsApp Cloud API.
   - `POST /api/otp/verify` (`api/otp/verify.js`) — timing-safe HMAC-SHA256 verification bound to `challengeId`, `phoneDigits`, and `draftHash`; issues a single-use `verificationToken`.
@@ -62,7 +62,7 @@ Create and obtain Meta approval for two templates under your WhatsApp Business A
      - `{{3}}`: Shop / firm name (or `Not provided`)
      - `{{4}}`: Contact name (or `Not provided`)
      - `{{5}}`: City / supply region (or `Not provided`)
-     - `{{6}}`: Selected SKUs, pack sizes, and box counts (e.g., `Til Rusk 175g (20 Packets / Box): 5 boxes`)
+     - `{{6}}`: Selected SKUs with weight (plus box counts when specified), e.g., `Khus Khus Rusk (350g); Til Rusk 175g` or `Khus Khus Rusk (350g): 2 boxes; Til Rusk 175g: 5 boxes`, falling back to `Full catalog` when no SKUs are selected
      - `{{7}}`: Additional notes (or `None`)
 3. **Webhook Configuration**:
    - Point Meta Webhooks callback URL to `https://<your-domain>/api/webhooks/whatsapp`, set the verify token to `META_VERIFY_TOKEN`, and subscribe to the `messages` field.

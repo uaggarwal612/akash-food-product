@@ -365,7 +365,7 @@ check("Brand strings and dietary/certification badges are present in visible bod
   }
 });
 
-check("All 5 product cards and 6 selectable SKUs match SITE_CONFIG.products", () => {
+check("All 5 product cards and 6 selectable SKUs match SITE_CONFIG.products, and quote form omits SKU fieldset", () => {
   const expectedCards = [
     { id: "khus-khus", name: "Khus Khus Rusk" },
     { id: "elaichi", name: "Elaichi Rusk" },
@@ -389,6 +389,7 @@ check("All 5 product cards and 6 selectable SKUs match SITE_CONFIG.products", ()
   });
   assert.equal(productCards.length, expectedCards.length, "Expected 5 product cards in index.html");
 
+  const cardSkuIds = new Set();
   for (const cardDef of expectedCards) {
     const card = productCards.find((el) => {
       const openTag = getTags(el, "article")[0] || "";
@@ -406,32 +407,42 @@ check("All 5 product cards and 6 selectable SKUs match SITE_CONFIG.products", ()
       (getSingleAttr(tag, "class") || "").split(/\s+/).includes("js-select-sku")
     );
     assert.ok(selectBtn, `Select button missing for card ${cardDef.id}`);
+
+    for (const btnTag of getTags(card, "button")) {
+      const skuId = getSingleAttr(btnTag, "data-sku-id");
+      if (skuId) cardSkuIds.add(skuId);
+    }
   }
 
+  // Verify old form SKU fieldset and steppers are removed, and remaining labels are renumbered cleanly
   const fieldsetEl = getTagElements(bodyHtml, "fieldset").find((el) => {
     const openTag = getTags(el, "fieldset")[0] || "";
     return getSingleAttr(openTag, "id") === "rusks-fieldset";
   });
-  assert.ok(fieldsetEl, 'Could not locate <fieldset id="rusks-fieldset"> in index.html');
-  const checkboxLabels = getTagElements(fieldsetEl, "label");
+  assert.equal(fieldsetEl, undefined, "#rusks-fieldset must be removed from index.html");
+  assert.ok(!bodyHtml.includes("qty-stepper"), ".qty-stepper must be removed from index.html");
+  assert.ok(
+    !getVisibleText(bodyHtml).includes("Select Products & Box Quantity"),
+    '"Select Products & Box Quantity" must be removed from index.html'
+  );
+
+  const labelTexts = getTagElements(bodyHtml, "label").map((el) => getVisibleText(el));
+  for (const requiredLabel of [
+    "1. Inquiry Type",
+    "2. Your WhatsApp Number",
+    "3. Enter 6-Digit WhatsApp Code"
+  ]) {
+    assert.ok(
+      labelTexts.some((t) => t.includes(requiredLabel)),
+      `index.html missing form label "${requiredLabel}"`
+    );
+  }
 
   assert.ok(Array.isArray(SITE_CONFIG.products), "SITE_CONFIG.products must be an array");
   const configById = new Map(SITE_CONFIG.products.map((p) => [p.id, p.name]));
 
   for (const sku of expectedSkus) {
-    const matchingLabel = checkboxLabels.find((labelEl) =>
-      getTags(labelEl, "input").some(
-        (inputTag) =>
-          getSingleAttr(inputTag, "type") === "checkbox" &&
-          getSingleAttr(inputTag, "name") === "rusks" &&
-          getSingleAttr(inputTag, "value") === sku.id
-      )
-    );
-    assert.ok(matchingLabel, `Quote form checkbox missing for value="${sku.id}"`);
-    assert.ok(
-      getVisibleText(matchingLabel).includes(sku.name),
-      `Quote form checkbox label text mismatch for ${sku.id}`
-    );
+    assert.ok(cardSkuIds.has(sku.id), `Product card button missing data-sku-id="${sku.id}"`);
     assert.equal(configById.get(sku.id), sku.name, `SITE_CONFIG.products mismatch for ${sku.id}`);
   }
 });
@@ -547,9 +558,6 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
 
   // Execute script.js in a minimal DOM sandbox to verify manual WhatsApp fallback & OTP UI wiring
   const formStatus = createMockElement("div", { id: "form-status" });
-  const rusksCheckbox = createMockElement("input", { type: "checkbox", name: "rusks", value: "til-175" });
-  rusksCheckbox.checked = true;
-  const qtyInput = createMockElement("input", { "data-sku-id": "til-175", value: "5" });
   const phoneInput = createMockElement("input", { id: "quote-phone", value: "+91 98972 43318" });
   const consentInput = createMockElement("input", { id: "quote-consent", type: "checkbox" });
   consentInput.checked = true;
@@ -594,11 +602,7 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
   const mockDocument = {
     getElementById: (id) => byId.get(id) || null,
     querySelector: () => null,
-    querySelectorAll: (sel) => {
-      if (sel === '#quote-form input[name="rusks"]') return [rusksCheckbox];
-      if (sel === ".js-qty-input") return [qtyInput];
-      return [];
-    },
+    querySelectorAll: () => [],
     createElement: (tag) => createMockElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
     addEventListener: (type, fn) => {
@@ -629,12 +633,12 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
   vm.runInContext(scriptJs, context);
   for (const fn of docListeners.get("DOMContentLoaded") || []) fn();
 
-  // Verify manual fallback button sets target=_blank, rel=noopener noreferrer, and encodes Til 175g + 5 boxes
+  // Verify manual fallback button works with no selected SKUs, sets target=_blank, rel=noopener noreferrer
   manualWhatsappBtn.dispatchEvent({ type: "click" });
   assert.equal(openCalls.length, 1);
   assert.ok(openCalls[0].url.startsWith("https://wa.me/"));
   const decodedOpenUrl = decodeURIComponent(openCalls[0].url.split("?text=")[1]);
-  assert.match(decodedOpenUrl, /Til Rusk 175g \(20 Packets \/ Box\): 5 boxes/);
+  assert.match(decodedOpenUrl, /Please share full product catalog & rates/);
   assert.equal(openCalls[0].target, "_blank");
   const openFeatures = String(openCalls[0].features || "").toLowerCase().split(/[\s,]+/);
   assert.ok(openFeatures.includes("noopener") && openFeatures.includes("noreferrer"));
@@ -648,28 +652,52 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
 });
 
 // 4. Core JS quote-builder & validation logic
-check("validateQuoteForm rejects empty or invalid rusks inputs", () => {
-  for (const badInput of [null, undefined, "til", 42, { rusks: [] }, { rusks: ["  ", "\t"] }]) {
-    const res = validateQuoteForm(badInput);
-    assert.equal(res.valid, false);
-    assert.ok(res.errors.rusks, `Expected errors.rusks for ${String(badInput)}`);
+check("validateQuoteForm accepts empty or omitted rusks inputs without errors", () => {
+  for (const input of [null, undefined, "til", 42, { rusks: [] }, { rusks: ["  ", "\t"] }]) {
+    const res = validateQuoteForm(input);
+    assert.equal(res.valid, true);
+    assert.deepEqual(res.errors, {});
+    assert.deepEqual(res.normalized.items, []);
   }
 });
 
-check("formatQuoteSummary preserves Til 70g vs 175g, quantities, and handles null/empty defaults", () => {
+check("formatQuoteSummary preserves Til 70g vs 175g, optional quantities, and handles null/empty defaults", () => {
   const summary = formatQuoteSummary({
     buyerType: "New Distributor",
     firm: "Verma Agencies",
     city: "Meerut",
-    rusks: ["khus-khus", "til-70", "til-175", "til-70", "custom-pack"],
-    quantities: { "khus-khus": 2, "til-70": 4, "til-175": 3 }
+    rusks: ["khus-khus", "til-70", "til-175", "til-70", "bun", "custom-pack"],
+    quantities: { "khus-khus": 2, "til-70": 4, "til-175": 3, bun: 1 }
   });
 
-  assert.match(summary, /Khus Khus Rusk \(12 Packets \/ Box\): 2 boxes/);
-  assert.match(summary, /Til Rusk 70g \(40 Packets \/ Box\): 4 boxes/);
-  assert.match(summary, /Til Rusk 175g \(20 Packets \/ Box\): 3 boxes/);
-  assert.match(summary, /- custom-pack: 1 box/);
+  assert.match(summary, /Khus Khus Rusk \(350g\): 2 boxes/);
+  assert.match(summary, /Til Rusk 70g: 4 boxes/);
+  assert.match(summary, /Til Rusk 175g: 3 boxes/);
+  assert.match(summary, /Gold Rusk \(300g\): 1 box/);
+  assert.match(summary, /- custom-pack$/m);
+  assert.ok(!summary.includes("custom-pack: 1 box"));
   assert.match(summary, /Buyer Type: New Distributor/);
+
+  // Quick-picks with quantities: {} must not fabricate ": 1 box"
+  const quickPickSummary = formatQuoteSummary({
+    buyerType: "Retailer / Shop",
+    rusks: ["khus-khus", "til-70"],
+    quantities: {}
+  });
+  assert.match(quickPickSummary, /- Khus Khus Rusk \(350g\)$/m);
+  assert.match(quickPickSummary, /- Til Rusk 70g$/m);
+  assert.ok(!quickPickSummary.includes("1 box"));
+
+  // Omitted rusks with non-empty quantities must match backend ("Full catalog")
+  const omittedRusksSummary = formatQuoteSummary({
+    rusks: undefined,
+    quantities: { "til-175": 5 }
+  });
+  assert.match(omittedRusksSummary, /Please share full product catalog & rates/);
+  assert.deepEqual(
+    validateQuoteForm({ rusks: undefined, quantities: { "til-175": 5 } }).normalized.items,
+    []
+  );
 
   const nullSummary = formatQuoteSummary(null, null);
   assert.match(nullSummary, /Please share full product catalog & rates/);
@@ -699,7 +727,7 @@ check("buildWhatsAppUrl safely encodes URLs and throws on invalid whatsappNumber
   assert.ok(decodedText.includes('A & B? #1 = "Test" \'Quote\''));
   assert.ok(decodedText.includes("Rusk & Co. Meerut Traders"));
   assert.ok(decodedText.includes("Meerut + NCR"));
-  assert.ok(decodedText.includes("Til Rusk 175g (20 Packets / Box): 10 boxes"));
+  assert.ok(decodedText.includes("Til Rusk 175g: 10 boxes"));
   assert.ok(decodedText.includes("Rate? #wholesale & GST=5% Please reply ASAP"));
 
   for (const badNumber of ["", "91XXXXXXXXXX", "12345"]) {
@@ -742,9 +770,59 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
   const errorPhone = createMockElement("p", { id: "error-phone" });
   const errorConsent = createMockElement("p", { id: "error-consent" });
   const errorOtp = createMockElement("p", { id: "error-otp" });
-  const rusksCheckbox = createMockElement("input", { type: "checkbox", name: "rusks", value: "til-175" });
-  rusksCheckbox.checked = true;
-  const qtyInput = createMockElement("input", { "data-sku-id": "til-175", value: "5" });
+  const tilCard = createMockElement("article", { class: "product-card", "data-product-id": "til" });
+  const tilProductImg = createMockElement("img", {
+    id: "til-product-img",
+    src: "assets/real-til-wala-rusk-small.png",
+    alt: "Real Til Rusk 70g retail packet"
+  });
+  const tilPackDisplay = createMockElement("span", { id: "til-pack-display" });
+  tilPackDisplay.textContent = "40 Packets / Box";
+  const tilBtn70 = createMockElement("button", {
+    class: "variant-btn js-til-variant",
+    "data-sku-id": "til-70",
+    "data-img-src": "assets/real-til-wala-rusk-small.png",
+    "data-img-alt": "Real Til Rusk 70g retail packet",
+    "data-pack-label": "40 Packets / Box",
+    "aria-pressed": "true"
+  });
+  const tilBtn175 = createMockElement("button", {
+    class: "variant-btn js-til-variant",
+    "data-sku-id": "til-175",
+    "data-img-src": "assets/real-till-toast-big.png",
+    "data-img-alt": "Real Til Rusk 175g retail packet",
+    "data-pack-label": "20 Packets / Box",
+    "aria-pressed": "false"
+  });
+  const tilSelectBtn = createMockElement("button", {
+    id: "til-select-btn",
+    class: "btn btn-outline product-select-btn js-select-sku",
+    "data-sku-id": "til-70",
+    "aria-pressed": "false"
+  });
+  tilSelectBtn.closest = () => tilCard;
+  const tilSelectionNote = createMockElement("p", { id: "til-selection-note" });
+  tilSelectionNote.hidden = true;
+
+  const khusCard = createMockElement("article", { class: "product-card", "data-product-id": "khus-khus" });
+  const khusSelectBtn = createMockElement("button", {
+    class: "btn btn-outline product-select-btn js-select-sku",
+    "data-sku-id": "khus-khus",
+    "aria-pressed": "false"
+  });
+  khusSelectBtn.closest = () => khusCard;
+
+  const quoteTray = createMockElement("div", { id: "quote-tray" });
+  quoteTray.hidden = true;
+  const quoteTrayCount = createMockElement("span", { id: "quote-tray-count" });
+  const selectedQuoteSummary = createMockElement("div", { id: "selected-quote-summary" });
+  selectedQuoteSummary.hidden = true;
+  const selectedQuoteHeading = createMockElement("span", { id: "selected-quote-heading" });
+  const clearQuoteSelectionBtn = createMockElement("button", { id: "clear-quote-selection-btn" });
+  clearQuoteSelectionBtn.hidden = true;
+  const selectedQuoteList = createMockElement("ul", { id: "selected-quote-list" });
+  selectedQuoteList.hidden = true;
+  const buyerTypeSelect = createMockElement("select", { id: "quote-buyer-type", value: "Wholesaler / Bulk" });
   const phoneInput = createMockElement("input", { id: "quote-phone", value: "" });
   const consentInput = createMockElement("input", { id: "quote-consent", type: "checkbox" });
   const sendOtpBtn = createMockElement("button", { id: "send-otp-btn" });
@@ -760,7 +838,7 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
 
   const quoteForm = createMockElement("form", { id: "quote-form" });
   quoteForm.elements = {
-    buyerType: createMockElement("select", { value: "Wholesaler / Bulk" }),
+    buyerType: buyerTypeSelect,
     name: createMockElement("input"),
     firm: createMockElement("input"),
     city: createMockElement("input", { value: "Meerut" }),
@@ -769,7 +847,18 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
 
   const byId = new Map([
     ["quote-form", quoteForm],
+    ["quote-buyer-type", buyerTypeSelect],
     ["form-status", formStatus],
+    ["quote-tray", quoteTray],
+    ["quote-tray-count", quoteTrayCount],
+    ["til-product-img", tilProductImg],
+    ["til-pack-display", tilPackDisplay],
+    ["til-select-btn", tilSelectBtn],
+    ["til-selection-note", tilSelectionNote],
+    ["selected-quote-summary", selectedQuoteSummary],
+    ["selected-quote-heading", selectedQuoteHeading],
+    ["clear-quote-selection-btn", clearQuoteSelectionBtn],
+    ["selected-quote-list", selectedQuoteList],
     ["error-phone", errorPhone],
     ["error-consent", errorConsent],
     ["error-otp", errorOtp],
@@ -793,8 +882,8 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
       getElementById: (id) => byId.get(id) || null,
       querySelector: () => null,
       querySelectorAll: (sel) => {
-        if (sel === '#quote-form input[name="rusks"]') return [rusksCheckbox];
-        if (sel === ".js-qty-input") return [qtyInput];
+        if (sel === ".js-select-sku") return [tilSelectBtn, khusSelectBtn];
+        if (sel === ".js-til-variant") return [tilBtn70, tilBtn175];
         return [];
       },
       createElement: (tag) => createMockElement(tag),
@@ -875,35 +964,106 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
   assert.ok(errorConsent.textContent.length > 0, "Expected consent error when unchecked");
   assert.equal(consentInput.getAttribute("aria-invalid"), "true");
 
-  // Manual fallback works without OTP
+  // Til 70g <-> 175g toggle state sync
+  tilBtn175.dispatchEvent({ type: "click" });
+  assert.equal(tilBtn175.getAttribute("aria-pressed"), "true");
+  assert.equal(tilBtn70.getAttribute("aria-pressed"), "false");
+  assert.equal(tilProductImg.getAttribute("src"), "assets/real-till-toast-big.png");
+  assert.equal(tilProductImg.getAttribute("alt"), "Real Til Rusk 175g retail packet");
+  assert.equal(tilPackDisplay.textContent, "20 Packets / Box");
+  assert.equal(tilSelectBtn.getAttribute("data-sku-id"), "til-175");
+  assert.equal(tilSelectBtn.textContent, "Add 175g to Quote");
+
+  // Select til-175, then toggle back to 70g: card remains .is-selected and note + summary reveal til-175
+  tilSelectBtn.dispatchEvent({ type: "click" });
+  assert.equal(tilSelectBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(tilSelectBtn.textContent, "175g In Quote");
+  assert.equal(tilCard.classList.contains("is-selected"), true);
+  assert.equal(quoteTray.hidden, false);
+  assert.equal(quoteTrayCount.textContent, "1 product selected for quote");
+  assert.equal(tilBtn175.classList.contains("is-in-quote"), true);
+
+  tilBtn70.dispatchEvent({ type: "click" });
+  assert.equal(tilSelectBtn.getAttribute("data-sku-id"), "til-70");
+  assert.equal(tilSelectBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(tilSelectBtn.textContent, "Add 70g to Quote");
+  assert.equal(tilCard.classList.contains("is-selected"), true);
+  assert.equal(tilSelectionNote.hidden, false);
+  assert.equal(tilSelectionNote.textContent, "Selected for quote: 175g");
+
+  // Select second product card (khus-khus) and verify tray pluralization + in-form summary
+  khusSelectBtn.dispatchEvent({ type: "click" });
+  assert.equal(khusSelectBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(khusCard.classList.contains("is-selected"), true);
+  assert.equal(quoteTrayCount.textContent, "2 products selected for quote");
+  assert.equal(selectedQuoteSummary.hidden, false);
+  assert.equal(selectedQuoteHeading.textContent, "Selected Products (2 items)");
+  assert.equal(clearQuoteSelectionBtn.hidden, false);
+  assert.equal(selectedQuoteList.hidden, false);
+  assert.equal(selectedQuoteList.children.length, 2);
+
+  // Manual fallback with selected SKUs omits fabricated ": 1 box" and omits packet counts
   manualWhatsappBtn.dispatchEvent({ type: "click" });
   assert.equal(openCalls.length, 1);
   assert.ok(openCalls[0].url.startsWith("https://wa.me/"));
+  const manualWithSkusText = decodeURIComponent(openCalls[0].url.split("?text=")[1]);
+  assert.match(manualWithSkusText, /- Til Rusk 175g$/m);
+  assert.match(manualWithSkusText, /- Khus Khus Rusk \(350g\)$/m);
+  assert.ok(!manualWithSkusText.includes("1 box"));
+  assert.ok(!manualWithSkusText.includes("Packets / Box"));
 
-  // Check consent and drive OTP UI states: request -> otpStep -> verify -> verifiedStep -> send -> success
+  // Clear all via #clear-quote-selection-btn and verify manual fallback reverts to full catalog
+  clearQuoteSelectionBtn.dispatchEvent({ type: "click" });
+  assert.equal(quoteTray.hidden, true);
+  assert.equal(tilCard.classList.contains("is-selected"), false);
+  assert.equal(khusCard.classList.contains("is-selected"), false);
+  assert.equal(tilSelectionNote.hidden, true);
+  assert.equal(selectedQuoteSummary.hidden, true);
+  assert.equal(selectedQuoteList.hidden, true);
+
+  manualWhatsappBtn.dispatchEvent({ type: "click" });
+  assert.equal(openCalls.length, 2);
+  assert.match(decodeURIComponent(openCalls[1].url.split("?text=")[1]), /Please share full product catalog & rates/);
+
+  // Check consent and drive OTP UI states: request -> active otpStep -> invalidation from otpStep
   consentInput.checked = true;
   consentInput.dispatchEvent({ type: "change" });
   sendOtpBtn.dispatchEvent({ type: "click" });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(fetchCalls[0].url, "/api/otp/request");
+  assert.deepEqual(fetchCalls[0].body.draft.rusks, []);
   assert.equal(otpStep.hidden, false);
   assert.equal(verifiedStep.hidden, true);
 
+  // Clicking a .js-select-sku while otpStep is active invalidates otpStep
+  otpInput.value = "999999";
+  tilSelectBtn.dispatchEvent({ type: "click" });
+  assert.equal(otpStep.hidden, true);
+  assert.equal(otpInput.value, "");
+  assert.equal(tilSelectBtn.getAttribute("aria-pressed"), "true");
+
+  // Re-request OTP with til-70 selected, verify, then test invalidation from verifiedStep via Remove button
+  sendOtpBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
   otpInput.value = "123456";
   verifyOtpBtn.dispatchEvent({ type: "click" });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(fetchCalls[1].url, "/api/otp/verify");
+  assert.equal(fetchCalls[2].url, "/api/otp/verify");
+  assert.deepEqual(fetchCalls[2].body.draft.rusks, ["til-70"]);
   assert.equal(otpStep.hidden, true);
   assert.equal(verifiedStep.hidden, false);
 
-  // Changing selected product resets verified state
-  rusksCheckbox.checked = false;
-  rusksCheckbox.dispatchEvent({ type: "change" });
+  // Removing via in-form Remove button invalidates verifiedStep
+  const firstRemoveBtn = selectedQuoteList.children[0].children[1];
+  firstRemoveBtn.dispatchEvent({ type: "click" });
   assert.equal(verifiedStep.hidden, true);
-  rusksCheckbox.checked = true;
-  rusksCheckbox.dispatchEvent({ type: "change" });
+  assert.equal(quoteTray.hidden, true);
 
-  // Re-verify and send
+  // Select til-175 + khus-khus, re-verify, and submit non-empty draft.rusks through /api/enquiry/send
+  tilBtn175.dispatchEvent({ type: "click" });
+  tilSelectBtn.dispatchEvent({ type: "click" });
+  khusSelectBtn.dispatchEvent({ type: "click" });
+
   sendOtpBtn.dispatchEvent({ type: "click" });
   await new Promise((r) => setTimeout(r, 10));
   otpInput.value = "123456";
@@ -911,7 +1071,10 @@ await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI state
   await new Promise((r) => setTimeout(r, 10));
   quoteForm.dispatchEvent({ type: "submit", preventDefault: () => {} });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(fetchCalls[fetchCalls.length - 1].url, "/api/enquiry/send");
+  const lastCall = fetchCalls[fetchCalls.length - 1];
+  assert.equal(lastCall.url, "/api/enquiry/send");
+  assert.deepEqual(lastCall.body.draft.rusks, ["til-175", "khus-khus"]);
+  assert.deepEqual(lastCall.body.draft.quantities, {});
   assert.equal(formStatus.classList.contains("is-success"), true);
   assert.match(formStatus.textContent, /wamid\.verify\.1/);
 });

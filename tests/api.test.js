@@ -4,7 +4,8 @@ const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
 
 const { createUpstashStore, createMemoryStore } = require("../lib/store.js");
-const { flattenTemplateParam, createWhatsAppClient } = require("../lib/whatsapp.js");
+const { flattenTemplateParam, formatItemsParam, createWhatsAppClient } = require("../lib/whatsapp.js");
+const { normalizeItems } = require("../script.js");
 const {
   validatePhoneInput,
   validateAndCanonicalizeDraft,
@@ -261,8 +262,48 @@ test("validateAndCanonicalizeDraft validates SKUs, box quantities 1..999, text l
   );
   assert.notEqual(a.draftHash, c.draftHash);
 
-  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ rusks: [] })).valid, false);
+  const emptyRusks = validateAndCanonicalizeDraft(makeValidDraft({ rusks: [] }));
+  const emptyRusksNoQty = validateAndCanonicalizeDraft(
+    makeValidDraft({ rusks: [], quantities: {} })
+  );
+  const omittedRusks = validateAndCanonicalizeDraft(makeValidDraft({ rusks: undefined }));
+  const nullRusks = validateAndCanonicalizeDraft(makeValidDraft({ rusks: null }));
+  assert.equal(emptyRusks.valid, true);
+  assert.equal(emptyRusksNoQty.valid, true);
+  assert.equal(omittedRusks.valid, true);
+  assert.equal(nullRusks.valid, true);
+  assert.deepEqual(emptyRusks.draft.items, []);
+  assert.equal(emptyRusks.draftHash, omittedRusks.draftHash);
+  assert.equal(emptyRusks.draftHash, nullRusks.draftHash);
+  assert.equal(emptyRusks.draftHash, emptyRusksNoQty.draftHash);
+
+  // Frontend normalizeItems aligns with backend for omitted/null rusks + non-empty quantities
+  assert.deepEqual(normalizeItems({ rusks: undefined, quantities: { "til-175": 5 } }), []);
+  assert.deepEqual(normalizeItems({ rusks: null, quantities: { "til-175": 5 } }), []);
+  // Quick-picks with quantities: {} preserve boxes: null and do not fabricate ": 1 box"
+  assert.deepEqual(normalizeItems({ rusks: ["til-175"], quantities: {} }), [
+    { id: "til-175", boxes: null }
+  ]);
+  assert.equal(
+    formatItemsParam([{ id: "til-175", boxes: null }]),
+    "Til Rusk 175g"
+  );
+  assert.equal(
+    formatItemsParam([{ id: "til-175", boxes: 1 }]),
+    "Til Rusk 175g: 1 box"
+  );
+
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ quantities: null })).valid, true);
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ rusks: "til-175" })).valid, false);
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ rusks: ["   "] })).valid, false);
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ quantities: [] })).valid, false);
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ quantities: "5" })).valid, false);
+  assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ quantities: 5 })).valid, false);
   assert.equal(validateAndCanonicalizeDraft(makeValidDraft({ rusks: ["unknown-sku"] })).valid, false);
+  assert.equal(
+    validateAndCanonicalizeDraft(makeValidDraft({ rusks: [], quantities: { "til-175": 0 } })).valid,
+    false
+  );
   assert.equal(
     validateAndCanonicalizeDraft(makeValidDraft({ quantities: { "til-175": 0 } })).valid,
     false
@@ -780,9 +821,7 @@ test("Frontend script.js OTP flow transitions states, invalidates on changes, an
   }
 
   const formStatus = makeEl("div", { id: "form-status" });
-  const rusksCheckbox = makeEl("input", { type: "checkbox", name: "rusks", value: "til-175" });
-  rusksCheckbox.checked = true;
-  const qtyInput = makeEl("input", { "data-sku-id": "til-175", value: "5" });
+  const tilCardBtn = makeEl("button", { class: "btn btn-outline product-select-btn js-select-sku", "data-sku-id": "til-175" });
   const phoneInput = makeEl("input", { id: "quote-phone", value: "+91 98765 43210" });
   const consentInput = makeEl("input", { id: "quote-consent", type: "checkbox" });
   consentInput.checked = true;
@@ -823,8 +862,7 @@ test("Frontend script.js OTP flow transitions states, invalidates on changes, an
       getElementById: (id) => byId.get(id) || null,
       querySelector: () => null,
       querySelectorAll: (sel) => {
-        if (sel === '#quote-form input[name="rusks"]') return [rusksCheckbox];
-        if (sel === ".js-qty-input") return [qtyInput];
+        if (sel === ".js-select-sku") return [tilCardBtn];
         return [];
       },
       createElement: (tag) => makeEl(tag),
@@ -1158,9 +1196,7 @@ test("Regression: frontend clears verificationToken on 502, clears challengeId o
 
   const formStatus = makeEl("div", { id: "form-status" });
   const errorOtp = makeEl("p", { id: "error-otp" });
-  const rusksCheckbox = makeEl("input", { type: "checkbox", name: "rusks", value: "til-175" });
-  rusksCheckbox.checked = true;
-  const qtyInput = makeEl("input", { "data-sku-id": "til-175", value: "5" });
+  const tilCardBtn = makeEl("button", { class: "btn btn-outline product-select-btn js-select-sku", "data-sku-id": "til-175" });
   const phoneInput = makeEl("input", { id: "quote-phone", value: "+91 98765 43210" });
   const consentInput = makeEl("input", { id: "quote-consent", type: "checkbox" });
   consentInput.checked = true;
@@ -1203,8 +1239,7 @@ test("Regression: frontend clears verificationToken on 502, clears challengeId o
       getElementById: (id) => byId.get(id) || null,
       querySelector: () => null,
       querySelectorAll: (sel) => {
-        if (sel === '#quote-form input[name="rusks"]') return [rusksCheckbox];
-        if (sel === ".js-qty-input") return [qtyInput];
+        if (sel === ".js-select-sku") return [tilCardBtn];
         return [];
       },
       createElement: (tag) => makeEl(tag),
@@ -1463,8 +1498,8 @@ test("End-to-end /api/enquiry/send forwards exact product names, variants, quant
     firm: "Meerut Agro",
     name: "Vikram",
     city: "Ghaziabad",
-    rusks: ["khus-khus", "elaichi", "til-70", "til-175", "bun"],
-    quantities: { "khus-khus": 1, elaichi: 2, "til-70": 3, "til-175": 4, bun: 5 },
+    rusks: ["khus-khus", "elaichi", "til-70", "til-175", "bun", "classic"],
+    quantities: { "khus-khus": 1, elaichi: 2, "til-70": 3, "til-175": 4, bun: 5, classic: 2 },
     message: "Send wholesale slab"
   };
 
@@ -1496,12 +1531,82 @@ test("End-to-end /api/enquiry/send forwards exact product names, variants, quant
   assert.equal(params[2], "Meerut Agro");
   assert.equal(params[3], "Vikram");
   assert.equal(params[4], "Ghaziabad");
-  assert.match(params[5], /Gold Rusk \(12 Packets \/ Box\): 5 boxes/);
-  assert.match(params[5], /Elaichi Rusk \(20 Packets \/ Box\): 2 boxes/);
-  assert.match(params[5], /Khus Khus Rusk \(12 Packets \/ Box\): 1 box/);
-  assert.match(params[5], /Til Rusk 175g \(20 Packets \/ Box\): 4 boxes/);
-  assert.match(params[5], /Til Rusk 70g \(40 Packets \/ Box\): 3 boxes/);
+  assert.match(params[5], /Gold Rusk \(300g\): 5 boxes/);
+  assert.match(params[5], /Elaichi Rusk \(350g\): 2 boxes/);
+  assert.match(params[5], /Khus Khus Rusk \(350g\): 1 box/);
+  assert.match(params[5], /Til Rusk 175g: 4 boxes/);
+  assert.match(params[5], /Til Rusk 70g: 3 boxes/);
+  assert.match(params[5], /Classic Rusk \(225g\): 2 boxes/);
   assert.equal(params[6], "Send wholesale slab");
+});
+
+test("End-to-end /api/otp/request -> /api/otp/verify -> /api/enquiry/send works with rusks: [] and passes Full catalog", async () => {
+  const metaPayloads = [];
+  const store = createMemoryStore();
+  const whatsapp = createWhatsAppClient({
+    accessToken: "meta-tok",
+    phoneNumberId: "123456",
+    apiVersion: "v21.0",
+    otpTemplateName: "real_rusk_otp",
+    otpTemplateLang: "en_US",
+    enquiryTemplateName: "real_rusk_wholesale_enquiry",
+    enquiryTemplateLang: "en",
+    businessInboxNumber: "919897243318",
+    fetchImpl: async (_url, init) => {
+      metaPayloads.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { messages: [{ id: `wamid.fullcat.${metaPayloads.length}` }] };
+        }
+      };
+    }
+  });
+
+  const service = createOtpService({
+    store,
+    whatsapp,
+    generateOtp: () => "654321",
+    config: { otpHmacSecret: TEST_SECRET }
+  });
+
+  const reqH = requestHandler.createHandler({ service });
+  const verH = verifyHandler.createHandler({ service });
+  const sndH = sendHandler.createHandler({ service });
+
+  const phone = "+91 98765 43210";
+  const draft = {
+    buyerType: "Retailer / Shop",
+    firm: "Sharma Kirana",
+    name: "Amit",
+    city: "Meerut",
+    rusks: [],
+    quantities: {},
+    message: "Please share rate card"
+  };
+
+  const r1 = makeMockRes();
+  await reqH(makeMockReq({ body: { phone, consent: true, draft } }), r1);
+  assert.equal(r1.statusCode, 200);
+
+  const r2 = makeMockRes();
+  await verH(
+    makeMockReq({ body: { challengeId: r1.json().challengeId, otp: "654321", phone, draft } }),
+    r2
+  );
+  assert.equal(r2.statusCode, 200);
+
+  const r3 = makeMockRes();
+  await sndH(
+    makeMockReq({ body: { verificationToken: r2.json().verificationToken, phone, draft } }),
+    r3
+  );
+  assert.equal(r3.statusCode, 200);
+  assert.equal(metaPayloads.length, 2);
+
+  const params = metaPayloads[1].template.components[0].parameters.map((p) => p.text);
+  assert.equal(params[5], "Full catalog");
 });
 
 test("Edge cases: mixed unknown SKU, negative/non-numeric qty, missing consent, empty/array JSON, and webhook bounds", async () => {

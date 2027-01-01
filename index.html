@@ -228,6 +228,7 @@
                 data-sku-id="til-70"
                 aria-pressed="false"
               >Add 70g to Quote</button>
+              <p id="til-selection-note" class="til-selection-note" hidden></p>
 
               <details class="product-details">
                 <summary>Ingredients &amp; Nutrition</summary>
@@ -448,93 +449,28 @@
         <div class="section-header">
           <h2 class="section-title">Request Wholesale Rates</h2>
           <p class="section-subtitle">
-            Pick your SKUs and box counts below, then send your pre-filled enquiry in WhatsApp.
+            Share your enquiry details below, then send your request on WhatsApp.
           </p>
         </div>
 
         <div class="quote-layout">
           <form id="quote-form" class="quote-form" novalidate>
-            <fieldset id="rusks-fieldset" class="rusk-fieldset" aria-describedby="error-rusks">
-              <legend>1. Select Products &amp; Box Quantity <span aria-hidden="true">*</span></legend>
-              <div class="sku-rows">
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-khus-khus">
-                    <input id="sku-cb-khus-khus" type="checkbox" name="rusks" value="khus-khus">
-                    <span><strong>Khus Khus Rusk</strong> <small>(350g &middot; 12 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Khus Khus Rusk boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="khus-khus" data-step="-1" aria-label="Decrease Khus Khus boxes">-</button>
-                    <input type="number" id="qty-khus-khus" class="qty-input js-qty-input" data-sku-id="khus-khus" min="1" max="999" value="1" aria-label="Khus Khus Rusk box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="khus-khus" data-step="1" aria-label="Increase Khus Khus boxes">+</button>
-                  </div>
-                </div>
-
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-elaichi">
-                    <input id="sku-cb-elaichi" type="checkbox" name="rusks" value="elaichi">
-                    <span><strong>Elaichi Rusk</strong> <small>(350g &middot; 20 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Elaichi Rusk boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="elaichi" data-step="-1" aria-label="Decrease Elaichi boxes">-</button>
-                    <input type="number" id="qty-elaichi" class="qty-input js-qty-input" data-sku-id="elaichi" min="1" max="999" value="1" aria-label="Elaichi Rusk box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="elaichi" data-step="1" aria-label="Increase Elaichi boxes">+</button>
-                  </div>
-                </div>
-
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-til-70">
-                    <input id="sku-cb-til-70" type="checkbox" name="rusks" value="til-70">
-                    <span><strong>Til Rusk 70g</strong> <small>(40 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Til Rusk 70g boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="til-70" data-step="-1" aria-label="Decrease Til 70g boxes">-</button>
-                    <input type="number" id="qty-til-70" class="qty-input js-qty-input" data-sku-id="til-70" min="1" max="999" value="1" aria-label="Til Rusk 70g box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="til-70" data-step="1" aria-label="Increase Til 70g boxes">+</button>
-                  </div>
-                </div>
-
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-til-175">
-                    <input id="sku-cb-til-175" type="checkbox" name="rusks" value="til-175">
-                    <span><strong>Til Rusk 175g</strong> <small>(20 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Til Rusk 175g boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="til-175" data-step="-1" aria-label="Decrease Til 175g boxes">-</button>
-                    <input type="number" id="qty-til-175" class="qty-input js-qty-input" data-sku-id="til-175" min="1" max="999" value="1" aria-label="Til Rusk 175g box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="til-175" data-step="1" aria-label="Increase Til 175g boxes">+</button>
-                  </div>
-                </div>
-
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-bun">
-                    <input id="sku-cb-bun" type="checkbox" name="rusks" value="bun">
-                    <span><strong>Gold Rusk</strong> <small>(300g &middot; 12 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Gold Rusk boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="bun" data-step="-1" aria-label="Decrease Gold Rusk boxes">-</button>
-                    <input type="number" id="qty-bun" class="qty-input js-qty-input" data-sku-id="bun" min="1" max="999" value="1" aria-label="Gold Rusk box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="bun" data-step="1" aria-label="Increase Gold Rusk boxes">+</button>
-                  </div>
-                </div>
-
-                <div class="sku-row">
-                  <label class="sku-check" for="sku-cb-classic">
-                    <input id="sku-cb-classic" type="checkbox" name="rusks" value="classic">
-                    <span><strong>Classic Rusk</strong> <small>(225g &middot; 20 pkts/box)</small></span>
-                  </label>
-                  <div class="qty-stepper" aria-label="Classic Rusk boxes">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="classic" data-step="-1" aria-label="Decrease Classic Rusk boxes">-</button>
-                    <input type="number" id="qty-classic" class="qty-input js-qty-input" data-sku-id="classic" min="1" max="999" value="1" aria-label="Classic Rusk box count">
-                    <button type="button" class="qty-btn js-qty-step" data-sku-id="classic" data-step="1" aria-label="Increase Classic Rusk boxes">+</button>
-                  </div>
-                </div>
+            <div id="selected-quote-summary" class="selected-quote-summary" aria-live="polite" hidden>
+              <div class="selected-quote-header">
+                <span id="selected-quote-heading" class="selected-quote-heading">Selected Products</span>
+                <button
+                  type="button"
+                  id="clear-quote-selection-btn"
+                  class="btn-link-clear"
+                  hidden
+                >Clear all</button>
               </div>
-              <p id="error-rusks" class="field-error"></p>
-            </fieldset>
+              <ul id="selected-quote-list" class="selected-quote-list" hidden></ul>
+            </div>
 
             <div class="form-grid">
               <div class="form-field">
-                <label for="quote-buyer-type">2. Inquiry Type</label>
+                <label for="quote-buyer-type">1. Inquiry Type</label>
                 <select id="quote-buyer-type" name="buyerType">
                   <option value="Retailer / Shop">Retailer / Shop</option>
                   <option value="Wholesaler / Bulk">Wholesaler / Bulk</option>
@@ -591,7 +527,7 @@
             </div>
 
             <div class="form-field">
-              <label for="quote-phone">3. Your WhatsApp Number <span aria-hidden="true">*</span></label>
+              <label for="quote-phone">2. Your WhatsApp Number <span aria-hidden="true">*</span></label>
               <input
                 id="quote-phone"
                 name="phone"
@@ -635,7 +571,7 @@
                 <p id="otp-meta" class="otp-meta"></p>
                 <div class="otp-verify-row">
                   <div class="form-field otp-input-wrap">
-                    <label for="quote-otp">4. Enter 6-Digit WhatsApp Code</label>
+                    <label for="quote-otp">3. Enter 6-Digit WhatsApp Code</label>
                     <input
                       id="quote-otp"
                       name="otp"
