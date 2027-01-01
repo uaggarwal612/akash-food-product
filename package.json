@@ -2,7 +2,7 @@
   "name": "real-rusk-website",
   "version": "1.0.0",
   "private": true,
-  "description": "Real Rusk (Akash Food Products) B2B wholesale website and WhatsApp OTP enquiry API",
+  "description": "Real Rusk (Akash Food Products) static B2B wholesale website",
   "engines": {
     "node": ">=20.0.0"
   },

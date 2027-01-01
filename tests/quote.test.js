@@ -5,9 +5,7 @@ const {
   SITE_CONFIG,
   sanitizeText,
   parsePhoneNumber,
-  normalizeItems,
-  validateQuoteForm,
-  formatQuoteSummary,
+  formatProductLabel,
   buildWhatsAppUrl
 } = require("../script.js");
 
@@ -18,106 +16,88 @@ test("sanitizeText trims, strips control chars, and normalizes whitespace", () =
   assert.equal(sanitizeText(undefined), "");
 });
 
-test("validateQuoteForm allows frictionless enquiry with just selected products and optional buyer info", () => {
-  const result = validateQuoteForm({
-    buyerType: "New Distributor",
-    rusks: ["khus-khus", "til-175"],
-    quantities: { "khus-khus": 3, "til-175": 5 }
-  });
-
-  assert.equal(result.valid, true);
-  assert.deepEqual(result.errors, {});
-  assert.equal(result.normalized.buyerType, "New Distributor");
-  assert.deepEqual(result.normalized.items, [
-    { id: "khus-khus", boxes: 3 },
-    { id: "til-175", boxes: 5 }
-  ]);
-});
-
-test("validateQuoteForm accepts empty or omitted rusks selection without errors", () => {
-  for (const input of [null, undefined, {}, { rusks: [] }, { rusks: ["   "] }]) {
-    const result = validateQuoteForm(input);
-    assert.equal(result.valid, true);
-    assert.deepEqual(result.errors, {});
-    assert.deepEqual(result.normalized.items, []);
-  }
-});
-
-test("formatQuoteSummary preserves exact Til 70g vs 175g weights and box counts without self-lecture", () => {
-  const summary = formatQuoteSummary({
-    buyerType: "Wholesaler / Bulk",
-    firm: "Gupta Distributors",
-    city: "Hapur",
-    name: "Meera Gupta",
-    rusks: ["til-70", "til-175", "bun"],
-    quantities: { "til-70": 4, "til-175": 2, bun: 1 },
-    message: "Please share Meerut dispatch schedule"
-  });
-
-  assert.match(summary, /Til Rusk 70g: 4 boxes/);
-  assert.match(summary, /Til Rusk 175g: 2 boxes/);
-  assert.match(summary, /Gold Rusk \(300g\): 1 box/);
-  assert.match(summary, /Buyer Type: Wholesaler \/ Bulk/);
-  assert.match(summary, /Firm \/ Shop: Gupta Distributors/);
-  assert.match(summary, /City: Hapur/);
-  assert.doesNotMatch(summary, /12714051000193/);
-});
-
-test("buildWhatsAppUrl creates a valid wa.me URL preserving Til 175g and box counts", () => {
-  const url = buildWhatsAppUrl(
-    {
-      buyerType: "Retailer / Shop",
-      city: "Muzaffarnagar",
-      rusks: ["til-175", "elaichi"],
-      quantities: { "til-175": 6, elaichi: 2 }
-    },
-    { ...SITE_CONFIG, whatsappNumber: "+91 98972-43318" }
-  );
-
-  assert.ok(url.startsWith("https://wa.me/919897243318?text="));
-  const decoded = decodeURIComponent(url.split("?text=")[1]);
-  assert.match(decoded, /Til Rusk 175g: 6 boxes/);
-  assert.match(decoded, /Elaichi Rusk \(350g\): 2 boxes/);
-  assert.match(decoded, /City: Muzaffarnagar/);
-});
-
-test("formatQuoteSummary handles null/partial config and unknown IDs safely", () => {
-  const partialSummary = formatQuoteSummary(
-    { rusks: ["til-70", "til-70", "custom-pack"] },
-    { whatsappNumber: "919812345678" }
-  );
-  assert.match(partialSummary, /- Til Rusk 70g$/m);
-  assert.match(partialSummary, /- custom-pack$/m);
-  assert.ok(!partialSummary.includes("1 box"));
-  assert.doesNotMatch(partialSummary, /undefined/);
-
-  const nullSummary = formatQuoteSummary(null, null);
-  assert.match(nullSummary, /Please share full product catalog & rates/);
-});
-
-test("buildWhatsAppUrl throws on empty or invalid configured whatsappNumber", () => {
-  for (const bad of ["", "91XXXXXXXXXX", "9198000abc0000", "12345"]) {
-    assert.throws(
-      () => buildWhatsAppUrl({ rusks: ["til-70"] }, { ...SITE_CONFIG, whatsappNumber: bad }),
-      /10 to 15 digits/
-    );
-  }
-});
-
-test("parsePhoneNumber and normalizeItems are exported and normalize inputs cleanly", () => {
+test("parsePhoneNumber normalizes and validates 10 to 15 digit phone numbers", () => {
   assert.deepEqual(parsePhoneNumber("+91 98972-43318"), {
     raw: "+91 98972-43318",
     digits: "919897243318",
     valid: true
   });
-  assert.deepEqual(
-    normalizeItems({
-      rusks: ["til-175", "til-175", "khus-khus"],
-      quantities: { "til-175": 4, "khus-khus": 1200 }
-    }),
-    [
-      { id: "til-175", boxes: 4 },
-      { id: "khus-khus", boxes: 999 }
-    ]
+  assert.deepEqual(parsePhoneNumber("9876543210"), {
+    raw: "9876543210",
+    digits: "9876543210",
+    valid: true
+  });
+  assert.equal(parsePhoneNumber("12345").valid, false);
+  assert.equal(parsePhoneNumber("+91-abc-12345").valid, false);
+});
+
+test("formatProductLabel appends pack weight only when not already in name", () => {
+  assert.equal(
+    formatProductLabel({ id: "khus-khus", name: "Khus Khus Rusk", weight: "350g" }),
+    "Khus Khus Rusk (350g)"
   );
+  assert.equal(
+    formatProductLabel({ id: "til-70", name: "Til Rusk 70g", weight: "70g" }),
+    "Til Rusk 70g"
+  );
+  assert.equal(
+    formatProductLabel({ id: "til-175", name: "Til Rusk 175g", weight: "175g" }),
+    "Til Rusk 175g"
+  );
+  assert.equal(formatProductLabel(null, "custom-sku"), "custom-sku");
+});
+
+test("buildWhatsAppUrl returns general wholesale rates link when SKU is omitted or unknown", () => {
+  for (const sku of ["", null, undefined, "unknown-sku"]) {
+    const url = buildWhatsAppUrl(sku);
+    assert.ok(url.startsWith(`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=`));
+    const decoded = decodeURIComponent(url.split("?text=")[1]);
+    assert.equal(decoded, "Hi Real Rusk, please share your wholesale rusk rates.");
+  }
+});
+
+test("buildWhatsAppUrl builds exact product enquiry URLs for all configured SKUs", () => {
+  const expectedLabels = {
+    "khus-khus": "Khus Khus Rusk (350g)",
+    elaichi: "Elaichi Rusk (350g)",
+    "til-70": "Til Rusk 70g",
+    "til-175": "Til Rusk 175g",
+    bun: "Gold Rusk (300g)",
+    classic: "Classic Rusk (225g)"
+  };
+
+  for (const [skuId, label] of Object.entries(expectedLabels)) {
+    const url = buildWhatsAppUrl(skuId, {
+      ...SITE_CONFIG,
+      whatsappNumber: "+91 98972-43318"
+    });
+    assert.ok(url.startsWith("https://wa.me/919897243318?text="));
+    const decoded = decodeURIComponent(url.split("?text=")[1]);
+    assert.equal(decoded, `Hi Real Rusk, please share wholesale rates for ${label}.`);
+  }
+});
+
+test("buildWhatsAppUrl handles partial and null config safely", () => {
+  const partialUrl = buildWhatsAppUrl("til-175", { whatsappNumber: "919812345678" });
+  assert.ok(partialUrl.startsWith("https://wa.me/919812345678?text="));
+  assert.equal(
+    decodeURIComponent(partialUrl.split("?text=")[1]),
+    "Hi Real Rusk, please share wholesale rates for Til Rusk 175g."
+  );
+
+  const defaultUrl = buildWhatsAppUrl("bun", null);
+  assert.ok(defaultUrl.startsWith(`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=`));
+  assert.equal(
+    decodeURIComponent(defaultUrl.split("?text=")[1]),
+    "Hi Real Rusk, please share wholesale rates for Gold Rusk (300g)."
+  );
+});
+
+test("buildWhatsAppUrl throws on empty or invalid configured whatsappNumber", () => {
+  for (const bad of ["", "91XXXXXXXXXX", "9198000abc0000", "12345"]) {
+    assert.throws(
+      () => buildWhatsAppUrl("til-70", { ...SITE_CONFIG, whatsappNumber: bad }),
+      /10 to 15 digits/
+    );
+  }
 });
