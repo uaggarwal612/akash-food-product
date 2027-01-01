@@ -154,16 +154,38 @@ function createHarness(options = {}) {
   };
 }
 
-test("createUpstashStore throws when env vars are missing (no auto-fallback)", () => {
+test("createUpstashStore throws when env vars are missing (no auto-fallback)", async () => {
   const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
   const prevTok = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const prevKvUrl = process.env.KV_REST_API_URL;
+  const prevKvTok = process.env.KV_REST_API_TOKEN;
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
   try {
     assert.throws(() => createUpstashStore(), /UPSTASH_REDIS_REST_URL/);
+
+    process.env.KV_REST_API_URL = "https://kv-fallback.upstash.io/";
+    process.env.KV_REST_API_TOKEN = "kv-token";
+    const calls = [];
+    const storeFromKv = createUpstashStore({
+      fetchImpl: async (url, init) => {
+        calls.push({ url, auth: init.headers.Authorization });
+        return { ok: true, async json() { return { result: "OK" }; } };
+      }
+    });
+    await storeFromKv.saveChallenge("k1", { a: 1 }, 60);
+    assert.deepEqual(calls, [{ url: "https://kv-fallback.upstash.io", auth: "Bearer kv-token" }]);
   } finally {
     if (prevUrl !== undefined) process.env.UPSTASH_REDIS_REST_URL = prevUrl;
+    else delete process.env.UPSTASH_REDIS_REST_URL;
     if (prevTok !== undefined) process.env.UPSTASH_REDIS_REST_TOKEN = prevTok;
+    else delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (prevKvUrl !== undefined) process.env.KV_REST_API_URL = prevKvUrl;
+    else delete process.env.KV_REST_API_URL;
+    if (prevKvTok !== undefined) process.env.KV_REST_API_TOKEN = prevKvTok;
+    else delete process.env.KV_REST_API_TOKEN;
   }
 });
 

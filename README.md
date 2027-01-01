@@ -21,7 +21,7 @@ Copy `.env.example` and configure these variables in your deployment environment
 
 ### Required Variables
 
-- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` — Upstash Redis REST endpoint and Bearer token (required in production).
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or Vercel's Upstash integration vars `KV_REST_API_URL`, `KV_REST_API_TOKEN`) — Upstash Redis REST endpoint and Bearer token (required in production).
 - `OTP_HMAC_SECRET` — Random 32+ byte hex secret for HMAC-SHA256 OTP hashing and rate-limit key hashing.
 - `WHATSAPP_ACCESS_TOKEN` — Meta WhatsApp Cloud API bearer token.
 - `WHATSAPP_PHONE_NUMBER_ID` — Meta WhatsApp Business sender phone number ID.
