@@ -45,6 +45,12 @@ const SITE_CONFIG = {
       name: "Gold Rusk",
       weight: "300g",
       packSizes: "12 Packets / Box"
+    },
+    {
+      id: "classic",
+      name: "Classic Rusk",
+      weight: "225g",
+      packSizes: "20 Packets / Box"
     }
   ]
 };

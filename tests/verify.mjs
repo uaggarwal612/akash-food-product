@@ -365,12 +365,13 @@ check("Brand strings and dietary/certification badges are present in visible bod
   }
 });
 
-check("All 4 product cards and 5 selectable SKUs match SITE_CONFIG.products", () => {
+check("All 5 product cards and 6 selectable SKUs match SITE_CONFIG.products", () => {
   const expectedCards = [
     { id: "khus-khus", name: "Khus Khus Rusk" },
     { id: "elaichi", name: "Elaichi Rusk" },
     { id: "til", name: "Til Rusk" },
-    { id: "bun", name: "Gold Rusk" }
+    { id: "bun", name: "Gold Rusk" },
+    { id: "classic", name: "Classic Rusk" }
   ];
 
   const expectedSkus = [
@@ -378,14 +379,15 @@ check("All 4 product cards and 5 selectable SKUs match SITE_CONFIG.products", ()
     { id: "elaichi", name: "Elaichi Rusk" },
     { id: "til-70", name: "Til Rusk 70g" },
     { id: "til-175", name: "Til Rusk 175g" },
-    { id: "bun", name: "Gold Rusk" }
+    { id: "bun", name: "Gold Rusk" },
+    { id: "classic", name: "Classic Rusk" }
   ];
 
   const productCards = getTagElements(bodyHtml, "article").filter((el) => {
     const openTag = getTags(el, "article")[0] || "";
     return (getSingleAttr(openTag, "class") || "").split(/\s+/).includes("product-card");
   });
-  assert.equal(productCards.length, expectedCards.length, "Expected 4 product cards in index.html");
+  assert.equal(productCards.length, expectedCards.length, "Expected 5 product cards in index.html");
 
   for (const cardDef of expectedCards) {
     const card = productCards.find((el) => {
