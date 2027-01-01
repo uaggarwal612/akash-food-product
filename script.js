@@ -3,7 +3,7 @@
  * Akash Food Products, Meerut, India (Est. 1986)
  */
 
-// Mirror any static fallback updates in index.html (see README.md).
+// Mirror any updates to business info, phones, or SKUs in both the static HTML fallbacks and JSON-LD block in index.html (see README.md).
 const SITE_CONFIG = {
   brandName: "Real Rusk",
   parentCompany: "Akash Food Products",

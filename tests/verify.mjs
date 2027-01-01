@@ -164,7 +164,7 @@ function resolveLocalTarget(rawTarget) {
   return resolved;
 }
 
-function validateSvgXml(content, relPath) {
+function validateXmlDocument(content, relPath, expectedRootTag) {
   const stripped = content
     .replace(/^\uFEFF/, "")
     .replace(/<\?xml[\s\S]*?\?>/i, "")
@@ -188,7 +188,7 @@ function validateSvgXml(content, relPath) {
   while ((match = xmlTagRe.exec(stripped)) !== null) {
     const between = stripped.slice(lastIndex, match.index);
     if (stack.length === 0) {
-      assert.equal(between.trim(), "", `Unexpected content outside root <svg> in ${relPath}`);
+      assert.equal(between.trim(), "", `Unexpected content outside root <${expectedRootTag}> in ${relPath}`);
     }
     assert.ok(!between.includes("<") && !between.includes(">"), `Malformed tag syntax in ${relPath}`);
     lastIndex = xmlTagRe.lastIndex;
@@ -204,7 +204,11 @@ function validateSvgXml(content, relPath) {
       if (stack.length === 0) {
         rootCount += 1;
         rootTag = rawTag;
-        assert.equal(tagName, "svg", `Root element must be <svg> in ${relPath}, found <${tagName}>`);
+        assert.equal(
+          tagName,
+          expectedRootTag,
+          `Root element must be <${expectedRootTag}> in ${relPath}, found <${tagName}>`
+        );
       }
       if (!selfClosing) {
         stack.push(tagName);
@@ -212,9 +216,14 @@ function validateSvgXml(content, relPath) {
     }
   }
 
-  assert.equal(stripped.slice(lastIndex).trim(), "", `Trailing content outside <svg> in ${relPath}`);
-  assert.equal(rootCount, 1, `Expected exactly one root <svg> element in ${relPath}`);
+  assert.equal(stripped.slice(lastIndex).trim(), "", `Trailing content outside <${expectedRootTag}> in ${relPath}`);
+  assert.equal(rootCount, 1, `Expected exactly one root <${expectedRootTag}> element in ${relPath}`);
   assert.equal(stack.length, 0, `Unclosed XML tags in ${relPath}: ${stack.join(", ")}`);
+  return rootTag;
+}
+
+function validateSvgXml(content, relPath) {
+  const rootTag = validateXmlDocument(content, relPath, "svg");
 
   const attrs = parseAttributes(rootTag);
   assert.equal(
@@ -604,6 +613,223 @@ check("Runtime DOMContentLoaded wires syncConfigToDom and Til 70g <-> 175g varia
   assert.equal(tilWhatsappLink.getAttribute("data-whatsapp-sku"), "til-70");
   assert.equal(tilWhatsappLink.getAttribute("href"), buildWhatsAppUrl("til-70"));
   assert.equal(tilWhatsappLink.textContent, "Enquire 70g on WhatsApp");
+});
+
+check("SEO files (robots.txt, sitemap.xml), meta/OG/Twitter tags, JSON-LD schema, and image loading attributes are valid", () => {
+  const robotsPath = path.join(ROOT_DIR, "robots.txt");
+  assert.ok(fs.existsSync(robotsPath), "Missing robots.txt");
+  const robotsTxt = fs.readFileSync(robotsPath, "utf8");
+  const robotsLines = robotsTxt
+    .split(/\r?\n/)
+    .map((line) => line.replace(/#.*$/, "").trim())
+    .filter(Boolean);
+  assert.ok(
+    robotsLines.some((line) => /^Sitemap:\s*https:\/\/akashfoodproducts\.com\/sitemap\.xml$/i.test(line)),
+    "robots.txt must contain a Sitemap: https://akashfoodproducts.com/sitemap.xml directive"
+  );
+  assert.ok(
+    !robotsLines.some((line) => /^Disallow:\s*\/$/i.test(line)),
+    "robots.txt must not block crawling with Disallow: /"
+  );
+
+  const sitemapPath = path.join(ROOT_DIR, "sitemap.xml");
+  assert.ok(fs.existsSync(sitemapPath), "Missing sitemap.xml");
+  const sitemapXml = fs.readFileSync(sitemapPath, "utf8").trim();
+  assert.ok(sitemapXml.startsWith("<?xml"), "sitemap.xml must start with XML declaration");
+  const sitemapRootTag = validateXmlDocument(sitemapXml, "sitemap.xml", "urlset");
+  assert.equal(
+    parseAttributes(sitemapRootTag).get("xmlns"),
+    "http://www.sitemaps.org/schemas/sitemap/0.9",
+    "sitemap.xml missing standard sitemaps.org urlset xmlns"
+  );
+  assert.ok(
+    /<loc>\s*https:\/\/akashfoodproducts\.com\/\s*<\/loc>/.test(sitemapXml),
+    "sitemap.xml must contain <loc>https://akashfoodproducts.com/</loc>"
+  );
+
+  const canonicalLink = getTags(cleanHtml, "link").find(
+    (tag) => (getSingleAttr(tag, "rel") || "").toLowerCase() === "canonical"
+  );
+  assert.ok(canonicalLink, 'index.html missing <link rel="canonical">');
+  assert.equal(
+    getSingleAttr(canonicalLink, "href"),
+    "https://akashfoodproducts.com/",
+    "Canonical href must be https://akashfoodproducts.com/"
+  );
+
+  const metaTags = getTags(cleanHtml, "meta");
+  const getMetaByName = (name) =>
+    metaTags.find((tag) => (getSingleAttr(tag, "name") || "").toLowerCase() === name.toLowerCase());
+  const getMetaByProperty = (prop) =>
+    metaTags.find((tag) => (getSingleAttr(tag, "property") || "").toLowerCase() === prop.toLowerCase());
+
+  const robotsMeta = getMetaByName("robots");
+  assert.ok(robotsMeta, 'index.html missing <meta name="robots">');
+  assert.ok(
+    (getSingleAttr(robotsMeta, "content") || "").toLowerCase().includes("index"),
+    '<meta name="robots"> must allow indexing'
+  );
+
+  for (const prop of [
+    "og:type",
+    "og:site_name",
+    "og:locale",
+    "og:title",
+    "og:description",
+    "og:url",
+    "og:image",
+    "og:image:alt"
+  ]) {
+    const tag = getMetaByProperty(prop);
+    assert.ok(tag, `index.html missing <meta property="${prop}">`);
+    assert.ok((getSingleAttr(tag, "content") || "").trim().length > 0, `Empty content on ${prop}`);
+  }
+  assert.equal(getSingleAttr(getMetaByProperty("og:type"), "content"), "website");
+  assert.equal(getSingleAttr(getMetaByProperty("og:locale"), "content"), "en_IN");
+  assert.equal(getSingleAttr(getMetaByProperty("og:url"), "content"), "https://akashfoodproducts.com/");
+  const ogImageUrl = getSingleAttr(getMetaByProperty("og:image"), "content");
+  assert.equal(ogImageUrl, "https://akashfoodproducts.com/assets/visual_5.png");
+
+  for (const name of ["twitter:card", "twitter:title", "twitter:description", "twitter:image"]) {
+    const tag = getMetaByName(name);
+    assert.ok(tag, `index.html missing <meta name="${name}">`);
+    assert.ok((getSingleAttr(tag, "content") || "").trim().length > 0, `Empty content on ${name}`);
+  }
+  assert.equal(getSingleAttr(getMetaByName("twitter:card"), "content"), "summary_large_image");
+  const twitterImageUrl = getSingleAttr(getMetaByName("twitter:image"), "content");
+  assert.equal(twitterImageUrl, "https://akashfoodproducts.com/assets/visual_5.png");
+
+  const SITE_ORIGIN = "https://akashfoodproducts.com/";
+  const assertSiteAssetUrlExists = (url, label) => {
+    assert.ok(
+      typeof url === "string" && url.startsWith(`${SITE_ORIGIN}assets/`),
+      `${label} must point to ${SITE_ORIGIN}assets/... (got ${url})`
+    );
+    const relPath = url.slice(SITE_ORIGIN.length);
+    const resolved = resolveLocalTarget(relPath);
+    assert.ok(fs.existsSync(resolved), `${label} references missing local asset: ${relPath}`);
+    const stat = fs.statSync(resolved);
+    assert.ok(stat.isFile() && stat.size > 0, `${label} local asset is empty: ${relPath}`);
+  };
+
+  assertSiteAssetUrlExists(ogImageUrl, "og:image");
+  assertSiteAssetUrlExists(twitterImageUrl, "twitter:image");
+
+  const ldMatch = cleanHtml.match(
+    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i
+  );
+  assert.ok(ldMatch, 'index.html missing <script type="application/ld+json">');
+  const ldJson = JSON.parse(ldMatch[1]);
+  assert.equal(ldJson["@context"], "https://schema.org");
+  assert.ok(Array.isArray(ldJson["@graph"]), "JSON-LD must contain @graph array");
+
+  const orgEntry = ldJson["@graph"].find(
+    (item) => Array.isArray(item["@type"]) && item["@type"].includes("Bakery") && item["@type"].includes("Organization")
+  );
+  assert.ok(orgEntry, "JSON-LD @graph missing Bakery/Organization entry");
+  assert.equal(orgEntry.name, SITE_CONFIG.parentCompany);
+  assert.equal(orgEntry.alternateName, SITE_CONFIG.brandName);
+  assert.equal(orgEntry.url, SITE_ORIGIN);
+  assert.equal(orgEntry.foundingDate, String(SITE_CONFIG.establishedYear));
+  assert.equal(orgEntry.hasMap, SITE_CONFIG.mapsUrl);
+  assertSiteAssetUrlExists(orgEntry.logo, "JSON-LD organization logo");
+  assertSiteAssetUrlExists(orgEntry.image, "JSON-LD organization image");
+
+  const ldPhones = (Array.isArray(orgEntry.telephone) ? orgEntry.telephone : []).map((tel) =>
+    String(tel).replace(/\D/g, "")
+  );
+  assert.deepEqual(ldPhones, [SITE_CONFIG.whatsappNumber, SITE_CONFIG.secondaryPhone]);
+
+  assert.ok(
+    SITE_CONFIG.address.includes(orgEntry.address?.streetAddress),
+    "JSON-LD streetAddress must match SITE_CONFIG.address"
+  );
+  assert.ok(
+    SITE_CONFIG.address.includes(orgEntry.address?.addressLocality),
+    "JSON-LD addressLocality must match SITE_CONFIG.address"
+  );
+  assert.ok(
+    SITE_CONFIG.address.includes(orgEntry.address?.postalCode),
+    "JSON-LD postalCode must match SITE_CONFIG.address"
+  );
+  assert.ok(
+    SITE_CONFIG.city.includes(orgEntry.address?.addressRegion),
+    "JSON-LD addressRegion must match SITE_CONFIG.city"
+  );
+
+  const hoursSpec = orgEntry.openingHoursSpecification?.[0];
+  assert.ok(hoursSpec, "JSON-LD missing openingHoursSpecification");
+  assert.deepEqual(hoursSpec.dayOfWeek, [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+  ]);
+  assert.equal(hoursSpec.opens, "09:00");
+  assert.equal(hoursSpec.closes, "18:30");
+  assert.ok(
+    SITE_CONFIG.businessHours.includes("Mon - Sat") &&
+      SITE_CONFIG.businessHours.includes("9:00 AM") &&
+      SITE_CONFIG.businessHours.includes("6:30 PM"),
+    "SITE_CONFIG.businessHours must match JSON-LD openingHoursSpecification"
+  );
+
+  const catalogItems = orgEntry.hasOfferCatalog?.itemListElement;
+  assert.equal(catalogItems?.length, SITE_CONFIG.products.length, "JSON-LD catalog must list 6 SKUs");
+  for (let i = 0; i < SITE_CONFIG.products.length; i += 1) {
+    const sku = SITE_CONFIG.products[i];
+    const item = catalogItems[i];
+    assert.equal(
+      item["@type"],
+      "ListItem",
+      `JSON-LD catalog item ${i + 1} should use ListItem (no price-less Offer/Product)`
+    );
+    assert.equal(item.position, i + 1, `JSON-LD catalog item ${i + 1} position mismatch`);
+    const expectedName = sku.name.includes(sku.weight) ? sku.name : `${sku.name} ${sku.weight}`;
+    assert.equal(item.name, expectedName, `JSON-LD catalog item ${i + 1} name drift vs SITE_CONFIG`);
+    assert.ok(
+      item.description?.includes(sku.packSizes),
+      `JSON-LD catalog item ${expectedName} description missing pack size "${sku.packSizes}"`
+    );
+    assertSiteAssetUrlExists(item.image, `JSON-LD catalog item ${expectedName} image`);
+  }
+
+  const faqEntry = ldJson["@graph"].find((item) => item["@type"] === "FAQPage");
+  assert.ok(faqEntry, "JSON-LD @graph missing FAQPage entry");
+  assert.equal(faqEntry.mainEntity?.length, 4, "JSON-LD FAQPage must contain 4 questions");
+
+  const imgTags = getTags(bodyHtml, "img");
+  const heroImg = imgTags.find((tag) => getSingleAttr(tag, "src") === "assets/visual_5.png");
+  assert.ok(heroImg, "Missing hero showcase image assets/visual_5.png");
+  assert.equal(getSingleAttr(heroImg, "fetchpriority"), "high", 'Hero image must have fetchpriority="high"');
+
+  const fetchPriorityImgs = imgTags.filter((tag) => getSingleAttr(tag, "fetchpriority") !== null);
+  assert.deepEqual(fetchPriorityImgs, [heroImg], "fetchpriority must appear only on the hero image");
+
+  const lazyRequiredImgs = imgTags.filter((tag) => {
+    const src = getSingleAttr(tag, "src") || "";
+    const classes = (getSingleAttr(tag, "class") || "").split(/\s+/);
+    return (
+      src === "assets/real-khus-khus-rusk.png" ||
+      src === "assets/real-elaichi-rusk.png" ||
+      src === "assets/real-til-wala-rusk-small.png" ||
+      src === "assets/real-gold-rusk.png" ||
+      src === "assets/real-rusk-classic.png" ||
+      src === "assets/sushil.png" ||
+      src === "assets/rajeev.jpeg" ||
+      classes.includes("footer-logo")
+    );
+  });
+  assert.equal(
+    lazyRequiredImgs.length,
+    8,
+    "Expected 5 product images, 2 owner portraits, and 1 footer logo in body"
+  );
+  for (const lazyImg of lazyRequiredImgs) {
+    assert.equal(getSingleAttr(lazyImg, "loading"), "lazy", `Image missing loading="lazy": ${lazyImg}`);
+  }
 });
 
 const total = passed + failed;
