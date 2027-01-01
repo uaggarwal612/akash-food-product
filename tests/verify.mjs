@@ -38,6 +38,18 @@ function check(name, fn) {
   }
 }
 
+async function checkAsync(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL: ${name}`);
+    console.error(`  ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 const OPEN_TAG_RE = /<([a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)\s*\/?>/g;
 const ATTR_RE = /(?:^|\s)([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
@@ -301,8 +313,25 @@ check("Required HTML landmarks and section IDs are present in index.html body", 
   );
 
   const bodyIds = new Set(getAttributeValues(bodyHtml, "id").map((id) => id.trim()));
-  for (const requiredId of ["top", "our-rusks", "our-story", "testimonials", "faq", "request-quote", "contact"]) {
-    assert.ok(bodyIds.has(requiredId), `index.html missing required section id="${requiredId}"`);
+  for (const requiredId of [
+    "top",
+    "our-rusks",
+    "our-story",
+    "testimonials",
+    "faq",
+    "request-quote",
+    "contact",
+    "quote-phone",
+    "quote-consent",
+    "send-otp-btn",
+    "otp-step",
+    "quote-otp",
+    "verify-otp-btn",
+    "verified-step",
+    "send-verified-btn",
+    "manual-whatsapp-btn"
+  ]) {
+    assert.ok(bodyIds.has(requiredId), `index.html missing required id="${requiredId}"`);
   }
 });
 
@@ -324,7 +353,7 @@ check("Brand strings and dietary/certification badges are present in visible bod
     "+91 98970 02868",
     "Sushil Aggarwal",
     "Rajeev Aggarwal",
-    "AAHAR 2026",
+    "AAHAR 2027",
     "Bharat Mandapam",
     "3-month shelf life",
     "within 3 working days",
@@ -514,11 +543,22 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
     }
   }
 
-  // Execute script.js in a minimal DOM sandbox to verify form submit preserves Til 175g & box qty
+  // Execute script.js in a minimal DOM sandbox to verify manual WhatsApp fallback & OTP UI wiring
   const formStatus = createMockElement("div", { id: "form-status" });
   const rusksCheckbox = createMockElement("input", { type: "checkbox", name: "rusks", value: "til-175" });
   rusksCheckbox.checked = true;
   const qtyInput = createMockElement("input", { "data-sku-id": "til-175", value: "5" });
+  const phoneInput = createMockElement("input", { id: "quote-phone", value: "+91 98972 43318" });
+  const consentInput = createMockElement("input", { id: "quote-consent", type: "checkbox" });
+  consentInput.checked = true;
+  const sendOtpBtn = createMockElement("button", { id: "send-otp-btn" });
+  const otpStep = createMockElement("div", { id: "otp-step" });
+  const otpMeta = createMockElement("p", { id: "otp-meta" });
+  const otpInput = createMockElement("input", { id: "quote-otp" });
+  const verifyOtpBtn = createMockElement("button", { id: "verify-otp-btn" });
+  const verifiedStep = createMockElement("div", { id: "verified-step" });
+  const sendVerifiedBtn = createMockElement("button", { id: "send-verified-btn" });
+  const manualWhatsappBtn = createMockElement("button", { id: "manual-whatsapp-btn" });
 
   const quoteForm = createMockElement("form", { id: "quote-form" });
   quoteForm.elements = {
@@ -534,7 +574,17 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
 
   const byId = new Map([
     ["quote-form", quoteForm],
-    ["form-status", formStatus]
+    ["form-status", formStatus],
+    ["quote-phone", phoneInput],
+    ["quote-consent", consentInput],
+    ["send-otp-btn", sendOtpBtn],
+    ["otp-step", otpStep],
+    ["otp-meta", otpMeta],
+    ["quote-otp", otpInput],
+    ["verify-otp-btn", verifyOtpBtn],
+    ["verified-step", verifiedStep],
+    ["send-verified-btn", sendVerifiedBtn],
+    ["manual-whatsapp-btn", manualWhatsappBtn]
   ]);
   const docListeners = new Map();
   const openCalls = [];
@@ -566,14 +616,19 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
     Map,
     Set,
     Array,
-    String
+    String,
+    Date,
+    Math,
+    Number,
+    Boolean,
+    JSON
   });
 
   vm.runInContext(scriptJs, context);
   for (const fn of docListeners.get("DOMContentLoaded") || []) fn();
 
-  // Verify form submit sets target=_blank, rel=noopener noreferrer, and encodes Til 175g + 5 boxes
-  quoteForm.dispatchEvent({ type: "submit", preventDefault: () => {} });
+  // Verify manual fallback button sets target=_blank, rel=noopener noreferrer, and encodes Til 175g + 5 boxes
+  manualWhatsappBtn.dispatchEvent({ type: "click" });
   assert.equal(openCalls.length, 1);
   assert.ok(openCalls[0].url.startsWith("https://wa.me/"));
   const decodedOpenUrl = decodeURIComponent(openCalls[0].url.split("?text=")[1]);
@@ -583,7 +638,7 @@ check("External links in index.html and runtime script.js enforce rel='noopener 
   assert.ok(openFeatures.includes("noopener") && openFeatures.includes("noreferrer"));
 
   const fallbackLink = formStatus.children.find((child) => child.tagName === "A");
-  assert.ok(fallbackLink, "Form submission did not append fallback WhatsApp link to #form-status");
+  assert.ok(fallbackLink, "Manual fallback did not append WhatsApp link to #form-status");
   assert.equal(fallbackLink.getAttribute("href"), openCalls[0].url);
   assert.equal(fallbackLink.getAttribute("target"), "_blank");
   const fallbackRel = (fallbackLink.getAttribute("rel") || "").toLowerCase().split(/\s+/);
@@ -651,6 +706,212 @@ check("buildWhatsAppUrl safely encodes URLs and throws on invalid whatsappNumber
       /10 to 15 digits/
     );
   }
+});
+
+// 5. WhatsApp number field, consent, OTP UI states & manual fallback
+check("index.html renders WhatsApp phone, consent, hidden OTP/verified steps, and manual fallback", () => {
+  const inputTags = getTags(bodyHtml, "input");
+  const phoneTag = inputTags.find((t) => getSingleAttr(t, "id") === "quote-phone");
+  assert.ok(phoneTag, "Missing #quote-phone input");
+  assert.equal(getSingleAttr(phoneTag, "type"), "tel");
+
+  const consentTag = inputTags.find((t) => getSingleAttr(t, "id") === "quote-consent");
+  assert.ok(consentTag, "Missing #quote-consent input");
+  assert.equal(getSingleAttr(consentTag, "type"), "checkbox");
+
+  const otpInputTag = inputTags.find((t) => getSingleAttr(t, "id") === "quote-otp");
+  assert.ok(otpInputTag, "Missing #quote-otp input");
+  assert.equal(getSingleAttr(otpInputTag, "maxlength"), "6");
+
+  const divTags = getTags(bodyHtml, "div");
+  const otpStepTag = divTags.find((t) => getSingleAttr(t, "id") === "otp-step");
+  const verifiedStepTag = divTags.find((t) => getSingleAttr(t, "id") === "verified-step");
+  assert.ok(otpStepTag && getSingleAttr(otpStepTag, "hidden") !== null, "#otp-step must start hidden");
+  assert.ok(verifiedStepTag && getSingleAttr(verifiedStepTag, "hidden") !== null, "#verified-step must start hidden");
+
+  const bodyIds = new Set(getAttributeValues(bodyHtml, "id").map((id) => id.trim()));
+  for (const id of ["error-phone", "error-consent", "error-otp", "otp-meta", "manual-whatsapp-btn"]) {
+    assert.ok(bodyIds.has(id), `index.html missing id="${id}"`);
+  }
+});
+
+await checkAsync("Runtime WhatsApp phone validation, consent check, OTP UI states, and manual fallback", async () => {
+  const formStatus = createMockElement("div", { id: "form-status" });
+  const errorPhone = createMockElement("p", { id: "error-phone" });
+  const errorConsent = createMockElement("p", { id: "error-consent" });
+  const errorOtp = createMockElement("p", { id: "error-otp" });
+  const rusksCheckbox = createMockElement("input", { type: "checkbox", name: "rusks", value: "til-175" });
+  rusksCheckbox.checked = true;
+  const qtyInput = createMockElement("input", { "data-sku-id": "til-175", value: "5" });
+  const phoneInput = createMockElement("input", { id: "quote-phone", value: "" });
+  const consentInput = createMockElement("input", { id: "quote-consent", type: "checkbox" });
+  const sendOtpBtn = createMockElement("button", { id: "send-otp-btn" });
+  const otpStep = createMockElement("div", { id: "otp-step" });
+  otpStep.hidden = true;
+  const otpMeta = createMockElement("p", { id: "otp-meta" });
+  const otpInput = createMockElement("input", { id: "quote-otp" });
+  const verifyOtpBtn = createMockElement("button", { id: "verify-otp-btn" });
+  const verifiedStep = createMockElement("div", { id: "verified-step" });
+  verifiedStep.hidden = true;
+  const sendVerifiedBtn = createMockElement("button", { id: "send-verified-btn" });
+  const manualWhatsappBtn = createMockElement("button", { id: "manual-whatsapp-btn" });
+
+  const quoteForm = createMockElement("form", { id: "quote-form" });
+  quoteForm.elements = {
+    buyerType: createMockElement("select", { value: "Wholesaler / Bulk" }),
+    name: createMockElement("input"),
+    firm: createMockElement("input"),
+    city: createMockElement("input", { value: "Meerut" }),
+    message: createMockElement("textarea")
+  };
+
+  const byId = new Map([
+    ["quote-form", quoteForm],
+    ["form-status", formStatus],
+    ["error-phone", errorPhone],
+    ["error-consent", errorConsent],
+    ["error-otp", errorOtp],
+    ["quote-phone", phoneInput],
+    ["quote-consent", consentInput],
+    ["send-otp-btn", sendOtpBtn],
+    ["otp-step", otpStep],
+    ["otp-meta", otpMeta],
+    ["quote-otp", otpInput],
+    ["verify-otp-btn", verifyOtpBtn],
+    ["verified-step", verifiedStep],
+    ["send-verified-btn", sendVerifiedBtn],
+    ["manual-whatsapp-btn", manualWhatsappBtn]
+  ]);
+  const docListeners = new Map();
+  const fetchCalls = [];
+  const openCalls = [];
+
+  const context = vm.createContext({
+    document: {
+      getElementById: (id) => byId.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: (sel) => {
+        if (sel === '#quote-form input[name="rusks"]') return [rusksCheckbox];
+        if (sel === ".js-qty-input") return [qtyInput];
+        return [];
+      },
+      createElement: (tag) => createMockElement(tag),
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+      addEventListener: (t, fn) => {
+        if (!docListeners.has(t)) docListeners.set(t, []);
+        docListeners.get(t).push(fn);
+      }
+    },
+    window: {
+      open: (url, target, features) => openCalls.push({ url, target, features })
+    },
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, body: JSON.parse(init.body) });
+      if (url === "/api/otp/request") {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true, challengeId: "ch-verify-1", expiresInSeconds: 300, resendCooldownSeconds: 60 };
+          }
+        };
+      }
+      if (url === "/api/otp/verify") {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true, verificationToken: "vt-verify-1", expiresInSeconds: 600 };
+          }
+        };
+      }
+      if (url === "/api/enquiry/send") {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true, messageId: "wamid.verify.1" };
+          }
+        };
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    },
+    setInterval: () => 1,
+    clearInterval: () => {},
+    URLSearchParams,
+    encodeURIComponent,
+    Map,
+    Set,
+    Array,
+    String,
+    Date,
+    Math,
+    Number,
+    Boolean,
+    JSON
+  });
+
+  vm.runInContext(scriptJs, context);
+  for (const fn of docListeners.get("DOMContentLoaded") || []) fn();
+
+  // Invalid phone numbers rejected before fetch
+  for (const badPhone of ["9876543210", "09876543210", "+91-abc-12345"]) {
+    phoneInput.value = badPhone;
+    sendOtpBtn.dispatchEvent({ type: "click" });
+    assert.equal(fetchCalls.length, 0);
+    assert.ok(errorPhone.textContent.length > 0, `Expected phone error for ${badPhone}`);
+    assert.equal(phoneInput.getAttribute("aria-invalid"), "true");
+  }
+
+  // Valid phone but unchecked consent rejected before fetch
+  phoneInput.value = "+91 98765 43210";
+  phoneInput.dispatchEvent({ type: "input" });
+  assert.equal(errorPhone.textContent, "");
+  consentInput.checked = false;
+  sendOtpBtn.dispatchEvent({ type: "click" });
+  assert.equal(fetchCalls.length, 0);
+  assert.ok(errorConsent.textContent.length > 0, "Expected consent error when unchecked");
+  assert.equal(consentInput.getAttribute("aria-invalid"), "true");
+
+  // Manual fallback works without OTP
+  manualWhatsappBtn.dispatchEvent({ type: "click" });
+  assert.equal(openCalls.length, 1);
+  assert.ok(openCalls[0].url.startsWith("https://wa.me/"));
+
+  // Check consent and drive OTP UI states: request -> otpStep -> verify -> verifiedStep -> send -> success
+  consentInput.checked = true;
+  consentInput.dispatchEvent({ type: "change" });
+  sendOtpBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(fetchCalls[0].url, "/api/otp/request");
+  assert.equal(otpStep.hidden, false);
+  assert.equal(verifiedStep.hidden, true);
+
+  otpInput.value = "123456";
+  verifyOtpBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(fetchCalls[1].url, "/api/otp/verify");
+  assert.equal(otpStep.hidden, true);
+  assert.equal(verifiedStep.hidden, false);
+
+  // Changing selected product resets verified state
+  rusksCheckbox.checked = false;
+  rusksCheckbox.dispatchEvent({ type: "change" });
+  assert.equal(verifiedStep.hidden, true);
+  rusksCheckbox.checked = true;
+  rusksCheckbox.dispatchEvent({ type: "change" });
+
+  // Re-verify and send
+  sendOtpBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  otpInput.value = "123456";
+  verifyOtpBtn.dispatchEvent({ type: "click" });
+  await new Promise((r) => setTimeout(r, 10));
+  quoteForm.dispatchEvent({ type: "submit", preventDefault: () => {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(fetchCalls[fetchCalls.length - 1].url, "/api/enquiry/send");
+  assert.equal(formStatus.classList.contains("is-success"), true);
+  assert.match(formStatus.textContent, /wamid\.verify\.1/);
 });
 
 const total = passed + failed;

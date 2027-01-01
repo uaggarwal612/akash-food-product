@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const {
   SITE_CONFIG,
   sanitizeText,
+  parsePhoneNumber,
+  normalizeItems,
   validateQuoteForm,
   formatQuoteSummary,
   buildWhatsAppUrl
@@ -98,4 +100,22 @@ test("buildWhatsAppUrl throws on empty or invalid configured whatsappNumber", ()
       /10 to 15 digits/
     );
   }
+});
+
+test("parsePhoneNumber and normalizeItems are exported and normalize inputs cleanly", () => {
+  assert.deepEqual(parsePhoneNumber("+91 98972-43318"), {
+    raw: "+91 98972-43318",
+    digits: "919897243318",
+    valid: true
+  });
+  assert.deepEqual(
+    normalizeItems({
+      rusks: ["til-175", "til-175", "khus-khus"],
+      quantities: { "til-175": 4, "khus-khus": 1200 }
+    }),
+    [
+      { id: "til-175", boxes: 4 },
+      { id: "khus-khus", boxes: 999 }
+    ]
+  );
 });

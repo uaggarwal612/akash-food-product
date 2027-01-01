@@ -14,7 +14,7 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-  <!-- 1. AAHAR 2026 Announcement Bar -->
+  <!-- 1. AAHAR 2027 Announcement Bar -->
   <div class="announcement-bar" role="region" aria-label="Trade fair announcement">
     <div class="container announcement-inner">
       <span>Find us at <strong>AAHAR 2027</strong>, Bharat Mandapam, New Delhi &middot; March 10 - 14, 2027 &middot; First Floor, Hall 3, Stall 3F-06</span>
@@ -490,6 +490,7 @@
                   id="quote-city"
                   name="city"
                   type="text"
+                  maxlength="100"
                   autocomplete="address-level2"
                   placeholder="e.g., Ghaziabad"
                 >
@@ -501,6 +502,7 @@
                   id="quote-firm"
                   name="firm"
                   type="text"
+                  maxlength="120"
                   autocomplete="organization"
                   placeholder="e.g., Sharma Traders"
                 >
@@ -512,6 +514,7 @@
                   id="quote-name"
                   name="name"
                   type="text"
+                  maxlength="100"
                   autocomplete="name"
                   placeholder="e.g., Rajesh Sharma"
                 >
@@ -524,13 +527,90 @@
                 id="quote-message"
                 name="message"
                 rows="2"
+                maxlength="500"
                 placeholder="Delivery transport preference, factory visit, or dealership query."
               ></textarea>
             </div>
 
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary btn-whatsapp">
-                Open Inquiry in WhatsApp
+            <div class="form-field">
+              <label for="quote-phone">3. Your WhatsApp Number <span aria-hidden="true">*</span></label>
+              <input
+                id="quote-phone"
+                name="phone"
+                type="tel"
+                autocomplete="tel"
+                inputmode="tel"
+                maxlength="24"
+                placeholder="+91 98765 43210"
+                aria-describedby="phone-guidance error-phone"
+              >
+              <p id="phone-guidance" class="field-hint">
+                Include country code starting with <strong>+</strong> (e.g., <code>+91 98765 43210</code>). Bare 10-digit numbers or leading 0 are not accepted.
+              </p>
+              <p id="error-phone" class="field-error"></p>
+            </div>
+
+            <div class="consent-field">
+              <label class="consent-check" for="quote-consent">
+                <input
+                  id="quote-consent"
+                  name="consent"
+                  type="checkbox"
+                  aria-describedby="consent-privacy error-consent"
+                >
+                <span>I agree to receive a one-time WhatsApp verification code and forward this wholesale enquiry to Akash Food Products.</span>
+              </label>
+              <p id="consent-privacy" class="field-hint">
+                Privacy: Your WhatsApp number and enquiry are used only to verify your request and respond with wholesale rates.
+              </p>
+              <p id="error-consent" class="field-error"></p>
+            </div>
+
+            <div class="otp-workflow" id="otp-workflow">
+              <div class="otp-request-row">
+                <button type="button" id="send-otp-btn" class="btn btn-primary btn-whatsapp">
+                  Send WhatsApp OTP
+                </button>
+              </div>
+
+              <div id="otp-step" class="otp-step" hidden>
+                <p id="otp-meta" class="otp-meta"></p>
+                <div class="otp-verify-row">
+                  <div class="form-field otp-input-wrap">
+                    <label for="quote-otp">4. Enter 6-Digit WhatsApp Code</label>
+                    <input
+                      id="quote-otp"
+                      name="otp"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      pattern="[0-9]{6}"
+                      placeholder="123456"
+                      aria-describedby="error-otp"
+                    >
+                    <p id="error-otp" class="field-error"></p>
+                  </div>
+                  <button type="button" id="verify-otp-btn" class="btn btn-secondary otp-verify-btn">
+                    Verify OTP
+                  </button>
+                </div>
+              </div>
+
+              <div id="verified-step" class="verified-step" hidden>
+                <p id="verified-badge" class="verified-badge">
+                  WhatsApp number verified. Click below to send your enquiry to our trade desk.
+                </p>
+                <button type="submit" id="send-verified-btn" class="btn btn-primary btn-whatsapp">
+                  Send Verified Enquiry
+                </button>
+              </div>
+            </div>
+
+            <div class="manual-fallback">
+              <p class="manual-fallback-label">Prefer manual chat without OTP?</p>
+              <button type="button" id="manual-whatsapp-btn" class="btn btn-outline btn-manual-wa">
+                Manual WhatsApp Fallback (Click-to-Chat)
               </button>
               <p class="whatsapp-hint">
                 Opens WhatsApp with your selected SKUs and box counts pre-filled &mdash; tap <strong>Send</strong> inside WhatsApp to complete.

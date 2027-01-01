@@ -197,6 +197,8 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     SITE_CONFIG,
     sanitizeText,
+    parsePhoneNumber,
+    normalizeItems,
     validateQuoteForm,
     formatQuoteSummary,
     buildWhatsAppUrl
@@ -218,6 +220,17 @@ if (typeof document !== "undefined") {
     );
     const qtyInputs = Array.from(document.querySelectorAll(".js-qty-input"));
     const qtyStepButtons = Array.from(document.querySelectorAll(".js-qty-step"));
+
+    const phoneInput = document.getElementById("quote-phone");
+    const consentInput = document.getElementById("quote-consent");
+    const sendOtpBtn = document.getElementById("send-otp-btn");
+    const otpStep = document.getElementById("otp-step");
+    const otpMeta = document.getElementById("otp-meta");
+    const otpInput = document.getElementById("quote-otp");
+    const verifyOtpBtn = document.getElementById("verify-otp-btn");
+    const verifiedStep = document.getElementById("verified-step");
+    const sendVerifiedBtn = document.getElementById("send-verified-btn");
+    const manualWhatsappBtn = document.getElementById("manual-whatsapp-btn");
 
     // Mobile navigation toggle
     if (navToggle && primaryNav) {
@@ -367,6 +380,14 @@ if (typeof document !== "undefined") {
       if (fieldName === "rusks") {
         const fieldset = document.getElementById("rusks-fieldset");
         if (fieldset) fieldset.removeAttribute("aria-invalid");
+      } else {
+        const inputMap = {
+          phone: phoneInput,
+          consent: consentInput,
+          otp: otpInput
+        };
+        const targetEl = inputMap[fieldName];
+        if (targetEl) targetEl.removeAttribute("aria-invalid");
       }
       if (
         formStatus &&
@@ -374,6 +395,166 @@ if (typeof document !== "undefined") {
       ) {
         formStatus.textContent = "";
         formStatus.className = "form-status";
+      }
+    };
+
+    const setFieldError = (fieldName, message) => {
+      const errorEl = document.getElementById(`error-${fieldName}`);
+      if (errorEl) errorEl.textContent = message || "";
+      if (fieldName === "rusks") {
+        const fieldset = document.getElementById("rusks-fieldset");
+        if (fieldset) fieldset.setAttribute("aria-invalid", "true");
+      } else {
+        const inputMap = {
+          phone: phoneInput,
+          consent: consentInput,
+          otp: otpInput
+        };
+        const targetEl = inputMap[fieldName];
+        if (targetEl) targetEl.setAttribute("aria-invalid", "true");
+      }
+    };
+
+    const validateBuyerPhone = (phone) => {
+      const parsed = parsePhoneNumber(phone);
+      if (!parsed.valid) {
+        return {
+          valid: false,
+          error: "Enter a valid WhatsApp number with country code (e.g., +91 98765 43210)."
+        };
+      }
+      if (parsed.digits.startsWith("0")) {
+        return {
+          valid: false,
+          error: "Include your country code without a leading 0 (e.g., +91 98765 43210)."
+        };
+      }
+      if (!parsed.raw.startsWith("+") && parsed.digits.length === 10) {
+        return {
+          valid: false,
+          error: "Include your country code starting with + (e.g., +91 98765 43210)."
+        };
+      }
+      return { valid: true, digits: parsed.digits };
+    };
+
+    const otpState = {
+      challengeId: null,
+      verificationToken: null,
+      otpExpiresAt: 0,
+      resendReadyAt: 0,
+      verifiedExpiresAt: 0,
+      pendingAction: null,
+      timerId: null
+    };
+
+    const formatCountdown = (seconds) => {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    };
+
+    const stopOtpTimer = () => {
+      if (otpState.timerId !== null && typeof clearInterval === "function") {
+        clearInterval(otpState.timerId);
+        otpState.timerId = null;
+      }
+    };
+
+    const renderOtpUi = () => {
+      const now = Date.now();
+      const resendRemaining = Math.max(0, Math.ceil((otpState.resendReadyAt - now) / 1000));
+      const otpRemaining = otpState.challengeId
+        ? Math.max(0, Math.ceil((otpState.otpExpiresAt - now) / 1000))
+        : 0;
+      const verifiedRemaining = otpState.verificationToken
+        ? Math.max(0, Math.ceil((otpState.verifiedExpiresAt - now) / 1000))
+        : 0;
+
+      if (otpState.challengeId && otpRemaining === 0) {
+        otpState.challengeId = null;
+        otpState.otpExpiresAt = 0;
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Verification code expired. Please request a new WhatsApp OTP.";
+        }
+      }
+      if (otpState.verificationToken && verifiedRemaining === 0) {
+        otpState.verificationToken = null;
+        if (verifiedStep) verifiedStep.hidden = true;
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Verification expired. Please request a new WhatsApp OTP.";
+        }
+      }
+
+      const isPending = Boolean(otpState.pendingAction);
+
+      if (sendOtpBtn) {
+        sendOtpBtn.disabled = isPending || resendRemaining > 0;
+        if (otpState.pendingAction === "request") {
+          sendOtpBtn.textContent = "Sending WhatsApp OTP...";
+        } else if (resendRemaining > 0) {
+          sendOtpBtn.textContent = `Resend OTP (${resendRemaining}s)`;
+        } else if (otpState.challengeId || otpState.verificationToken) {
+          sendOtpBtn.textContent = "Resend WhatsApp OTP";
+        } else {
+          sendOtpBtn.textContent = "Send WhatsApp OTP";
+        }
+      }
+
+      if (otpStep) {
+        const showOtpStep = Boolean(otpState.challengeId) && !otpState.verificationToken;
+        otpStep.hidden = !showOtpStep;
+        if (otpMeta) {
+          if (showOtpStep && otpRemaining > 0) {
+            otpMeta.textContent = `Code sent via WhatsApp. Expires in ${formatCountdown(otpRemaining)}.`;
+          } else {
+            otpMeta.textContent = "";
+          }
+        }
+      }
+
+      if (verifyOtpBtn) {
+        verifyOtpBtn.disabled = isPending || !otpState.challengeId || otpRemaining === 0;
+        verifyOtpBtn.textContent =
+          otpState.pendingAction === "verify" ? "Verifying..." : "Verify OTP";
+      }
+
+      if (verifiedStep) {
+        verifiedStep.hidden = !otpState.verificationToken;
+      }
+
+      if (sendVerifiedBtn) {
+        sendVerifiedBtn.disabled = isPending || !otpState.verificationToken;
+        sendVerifiedBtn.textContent =
+          otpState.pendingAction === "send" ? "Sending Enquiry..." : "Send Verified Enquiry";
+      }
+
+      const needsTick =
+        resendRemaining > 0 ||
+        (Boolean(otpState.challengeId) && otpRemaining > 0) ||
+        (Boolean(otpState.verificationToken) && verifiedRemaining > 0);
+
+      if (!needsTick) {
+        stopOtpTimer();
+      } else if (otpState.timerId === null && typeof setInterval === "function") {
+        otpState.timerId = setInterval(renderOtpUi, 1000);
+      }
+    };
+
+    const invalidateVerificationState = (reasonMessage) => {
+      const hadActiveState = Boolean(otpState.challengeId || otpState.verificationToken);
+      otpState.challengeId = null;
+      otpState.verificationToken = null;
+      otpState.otpExpiresAt = 0;
+      otpState.verifiedExpiresAt = 0;
+      if (otpInput) otpInput.value = "";
+      clearFieldError("otp");
+      renderOtpUi();
+      if (hadActiveState && formStatus && reasonMessage) {
+        formStatus.className = "form-status";
+        formStatus.textContent = reasonMessage;
       }
     };
 
@@ -416,6 +597,7 @@ if (typeof document !== "undefined") {
         checkbox.checked = !checkbox.checked;
         syncUiFromCheckboxes();
         clearFieldError("rusks");
+        invalidateVerificationState("Selected products changed — please request a new WhatsApp OTP.");
       });
     });
 
@@ -424,6 +606,7 @@ if (typeof document !== "undefined") {
       cb.addEventListener("change", () => {
         syncUiFromCheckboxes();
         clearFieldError("rusks");
+        invalidateVerificationState("Selected products changed — please request a new WhatsApp OTP.");
       });
     });
 
@@ -443,10 +626,14 @@ if (typeof document !== "undefined") {
           syncUiFromCheckboxes();
           clearFieldError("rusks");
         }
+        invalidateVerificationState("Box quantities changed — please request a new WhatsApp OTP.");
       });
     });
 
     qtyInputs.forEach((input) => {
+      input.addEventListener("input", () => {
+        invalidateVerificationState("Box quantities changed — please request a new WhatsApp OTP.");
+      });
       input.addEventListener("change", () => {
         const clamped = Math.max(1, Math.min(999, Math.floor(Number(input.value) || 1)));
         input.value = String(clamped);
@@ -457,62 +644,334 @@ if (typeof document !== "undefined") {
           syncUiFromCheckboxes();
           clearFieldError("rusks");
         }
+        invalidateVerificationState("Box quantities changed — please request a new WhatsApp OTP.");
       });
     });
 
-    if (quoteForm) {
-      quoteForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const data = getFormData();
-        const validation = validateQuoteForm(data);
+    const openManualWhatsApp = () => {
+      const data = getFormData();
+      const validation = validateQuoteForm(data);
 
-        if (!validation.valid) {
-          const errorEl = document.getElementById("error-rusks");
-          const fieldset = document.getElementById("rusks-fieldset");
-          if (errorEl) errorEl.textContent = validation.errors.rusks || "";
-          if (fieldset) fieldset.setAttribute("aria-invalid", "true");
-          if (formStatus) {
-            formStatus.className = "form-status is-error";
-            formStatus.textContent = "Please select at least one rusk product above.";
-          }
-          if (ruskCheckboxes[0]) ruskCheckboxes[0].focus();
-          return;
+      if (!validation.valid) {
+        setFieldError("rusks", validation.errors.rusks || "");
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Please select at least one rusk product above.";
         }
+        if (ruskCheckboxes[0]) ruskCheckboxes[0].focus();
+        return;
+      }
 
-        clearFieldError("rusks");
+      clearFieldError("rusks");
 
-        let whatsappUrl;
-        try {
-          whatsappUrl = buildWhatsAppUrl(data, SITE_CONFIG);
-        } catch (_err) {
+      let whatsappUrl;
+      try {
+        whatsappUrl = buildWhatsAppUrl(data, SITE_CONFIG);
+      } catch (_err) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent =
+            "Could not open WhatsApp automatically. Please call +91 98972 43318 or +91 98970 02868 directly.";
+        }
+        return;
+      }
+
+      if (formStatus) {
+        formStatus.className = "form-status";
+        formStatus.textContent = "";
+        const textNode = document.createTextNode(
+          "Manual WhatsApp draft ready — tap Send inside WhatsApp to finish. If it did not open: "
+        );
+        const link = document.createElement("a");
+        link.href = whatsappUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open WhatsApp Quote";
+        formStatus.appendChild(textNode);
+        formStatus.appendChild(link);
+      }
+
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    };
+
+    const postJson = async (url, payload) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (_err) {
+        data = null;
+      }
+      return { ok: response.ok, status: response.status, data };
+    };
+
+    const handleRequestOtp = async () => {
+      if (otpState.pendingAction) return;
+      clearFieldError("rusks");
+      clearFieldError("phone");
+      clearFieldError("consent");
+      clearFieldError("otp");
+
+      const draft = getFormData();
+      const draftValidation = validateQuoteForm(draft);
+      if (!draftValidation.valid) {
+        setFieldError("rusks", draftValidation.errors.rusks || "");
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Please select at least one rusk product above.";
+        }
+        if (ruskCheckboxes[0]) ruskCheckboxes[0].focus();
+        return;
+      }
+
+      const phone = phoneInput ? phoneInput.value : "";
+      const phoneValidation = validateBuyerPhone(phone);
+      if (!phoneValidation.valid) {
+        setFieldError("phone", phoneValidation.error);
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = phoneValidation.error;
+        }
+        if (phoneInput) phoneInput.focus();
+        return;
+      }
+
+      const consent = Boolean(consentInput && consentInput.checked);
+      if (!consent) {
+        const msg = "Please confirm consent to receive your WhatsApp verification code.";
+        setFieldError("consent", msg);
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = msg;
+        }
+        if (consentInput) consentInput.focus();
+        return;
+      }
+
+      otpState.pendingAction = "request";
+      renderOtpUi();
+      let shouldFocusOtp = false;
+
+      try {
+        const res = await postJson("/api/otp/request", { phone, consent: true, draft });
+        if (res.ok && res.data && res.data.ok && res.data.challengeId) {
+          otpState.challengeId = res.data.challengeId;
+          otpState.verificationToken = null;
+          otpState.otpExpiresAt = Date.now() + (res.data.expiresInSeconds ?? 300) * 1000;
+          otpState.resendReadyAt = Date.now() + (res.data.resendCooldownSeconds ?? 60) * 1000;
+          if (otpInput) otpInput.value = "";
+          if (formStatus) {
+            formStatus.className = "form-status";
+            formStatus.textContent =
+              "Verification code sent to your WhatsApp. Enter the 6-digit code below.";
+          }
+          shouldFocusOtp = true;
+        } else {
+          if (res.data && res.data.retryAfterSeconds) {
+            otpState.resendReadyAt = Date.now() + res.data.retryAfterSeconds * 1000;
+          }
           if (formStatus) {
             formStatus.className = "form-status is-error";
             formStatus.textContent =
-              "Could not open WhatsApp automatically. Please call +91 98972 43318 or +91 98970 02868 directly.";
+              (res.data && res.data.error) ||
+              "Unable to send WhatsApp OTP right now. You can use the Manual WhatsApp Fallback below.";
           }
+        }
+      } catch (_err) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent =
+            "Network error while requesting OTP. Please try again or use Manual WhatsApp Fallback below.";
+        }
+      } finally {
+        otpState.pendingAction = null;
+        renderOtpUi();
+        if (shouldFocusOtp && otpInput) otpInput.focus();
+      }
+    };
+
+    const handleVerifyOtp = async () => {
+      if (otpState.pendingAction) return;
+      clearFieldError("otp");
+
+      const otp = otpInput ? sanitizeText(otpInput.value) : "";
+      if (!otpState.challengeId) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Please request a WhatsApp OTP first.";
+        }
+        return;
+      }
+      if (!/^\d{6}$/.test(otp)) {
+        setFieldError("otp", "Enter the 6-digit code sent to your WhatsApp.");
+        if (otpInput) otpInput.focus();
+        return;
+      }
+
+      const phone = phoneInput ? phoneInput.value : "";
+      const draft = getFormData();
+      otpState.pendingAction = "verify";
+      renderOtpUi();
+
+      try {
+        const res = await postJson("/api/otp/verify", {
+          challengeId: otpState.challengeId,
+          otp,
+          phone,
+          draft
+        });
+        if (res.ok && res.data && res.data.ok && res.data.verificationToken) {
+          otpState.verificationToken = res.data.verificationToken;
+          otpState.challengeId = null;
+          otpState.verifiedExpiresAt = Date.now() + (res.data.expiresInSeconds ?? 600) * 1000;
+          if (formStatus) {
+            formStatus.className = "form-status";
+            formStatus.textContent =
+              "WhatsApp verified. Click 'Send Verified Enquiry' to forward your quote.";
+          }
+        } else {
+          if (res.status === 429) {
+            otpState.challengeId = null;
+            otpState.otpExpiresAt = 0;
+            if (otpInput) otpInput.value = "";
+          }
+          const errMsg =
+            (res.data && res.data.error) || "Invalid or expired verification code.";
+          setFieldError("otp", errMsg);
+          if (formStatus) {
+            formStatus.className = "form-status is-error";
+            formStatus.textContent = errMsg;
+          }
+        }
+      } catch (_err) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Network error while verifying code. Please try again.";
+        }
+      } finally {
+        otpState.pendingAction = null;
+        renderOtpUi();
+      }
+    };
+
+    const handleSendVerifiedEnquiry = async () => {
+      if (otpState.pendingAction) return;
+      if (!otpState.verificationToken) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent = "Please verify your WhatsApp number before sending.";
+        }
+        return;
+      }
+
+      const phone = phoneInput ? phoneInput.value : "";
+      const draft = getFormData();
+      otpState.pendingAction = "send";
+      renderOtpUi();
+
+      try {
+        const res = await postJson("/api/enquiry/send", {
+          verificationToken: otpState.verificationToken,
+          phone,
+          draft
+        });
+        if (res.ok && res.data && res.data.ok && res.data.messageId) {
+          otpState.verificationToken = null;
+          otpState.challengeId = null;
+          otpState.otpExpiresAt = 0;
+          otpState.verifiedExpiresAt = 0;
+          if (otpInput) otpInput.value = "";
+          if (formStatus) {
+            formStatus.className = "form-status is-success";
+            formStatus.textContent = `Verified enquiry sent! Reference ID: ${res.data.messageId}. Our Meerut trade desk will reply on your WhatsApp shortly.`;
+          }
+        } else {
+          otpState.verificationToken = null;
+          otpState.verifiedExpiresAt = 0;
+          if (formStatus) {
+            formStatus.className = "form-status is-error";
+            formStatus.textContent =
+              (res.data && res.data.error) ||
+              "Could not deliver verified enquiry. Please use Manual WhatsApp Fallback below.";
+          }
+        }
+      } catch (_err) {
+        if (formStatus) {
+          formStatus.className = "form-status is-error";
+          formStatus.textContent =
+            "Network error while sending verified enquiry. Please try again or use Manual WhatsApp Fallback below.";
+        }
+      } finally {
+        otpState.pendingAction = null;
+        renderOtpUi();
+      }
+    };
+
+    if (quoteForm) {
+      ["buyerType", "city", "firm", "name", "message"].forEach((fieldName) => {
+        const el = quoteForm.elements ? quoteForm.elements[fieldName] : null;
+        if (el) {
+          el.addEventListener("input", () =>
+            invalidateVerificationState("Enquiry details changed — please request a new WhatsApp OTP.")
+          );
+          el.addEventListener("change", () =>
+            invalidateVerificationState("Enquiry details changed — please request a new WhatsApp OTP.")
+          );
+        }
+      });
+
+      if (phoneInput) {
+        phoneInput.addEventListener("input", () => {
+          clearFieldError("phone");
+          invalidateVerificationState("WhatsApp number changed — please request a new WhatsApp OTP.");
+        });
+      }
+
+      if (consentInput) {
+        consentInput.addEventListener("change", () => {
+          clearFieldError("consent");
+          if (!consentInput.checked) {
+            invalidateVerificationState("Consent withdrawn — please confirm consent and request a new OTP.");
+          }
+        });
+      }
+
+      if (otpInput) {
+        otpInput.addEventListener("input", () => clearFieldError("otp"));
+      }
+
+      if (sendOtpBtn) {
+        sendOtpBtn.addEventListener("click", handleRequestOtp);
+      }
+      if (verifyOtpBtn) {
+        verifyOtpBtn.addEventListener("click", handleVerifyOtp);
+      }
+      if (manualWhatsappBtn) {
+        manualWhatsappBtn.addEventListener("click", openManualWhatsApp);
+      }
+
+      quoteForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!sendOtpBtn) {
+          openManualWhatsApp();
           return;
         }
-
-        if (formStatus) {
-          formStatus.className = "form-status is-success";
-          formStatus.textContent = "";
-          const textNode = document.createTextNode(
-            "WhatsApp draft ready — tap Send inside WhatsApp to finish. If it did not open: "
-          );
-          const link = document.createElement("a");
-          link.href = whatsappUrl;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = "Open WhatsApp Quote";
-          formStatus.appendChild(textNode);
-          formStatus.appendChild(link);
+        if (otpState.verificationToken) {
+          handleSendVerifiedEnquiry();
+        } else if (otpState.challengeId) {
+          handleVerifyOtp();
+        } else {
+          handleRequestOtp();
         }
-
-        window.open(whatsappUrl, "_blank", "noopener,noreferrer");
       });
     }
 
     syncConfigToDom();
     syncUiFromCheckboxes();
+    renderOtpUi();
   });
 }
