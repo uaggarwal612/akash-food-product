@@ -785,16 +785,23 @@ main[id]:focus {
 .ribbon-marquee {
   display: flex;
   width: max-content;
-  animation: ribbonScroll 42s linear infinite;
+  will-change: transform;
+  animation: ribbonScroll 38s linear infinite;
 }
 
-.ribbon-viewport:hover .ribbon-marquee,
+@media (hover: hover) and (pointer: fine) {
+  .ribbon-viewport:hover .ribbon-marquee {
+    animation-play-state: paused;
+  }
+}
+
 .ribbon-viewport:focus-within .ribbon-marquee {
   animation-play-state: paused;
 }
 
 .ribbon-track {
   display: flex;
+  flex-shrink: 0;
   gap: 1.15rem;
   padding-right: 1.15rem;
 }
@@ -831,10 +838,10 @@ main[id]:focus {
 
 @keyframes ribbonScroll {
   from {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -1416,8 +1423,17 @@ main[id]:focus {
     padding: 1.15rem;
   }
 
+  .ribbon-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .ribbon-marquee {
+    animation-duration: 28s;
+  }
+
   .testimonial-card {
-    flex-basis: 265px;
+    flex: 0 0 265px;
   }
 }
 
